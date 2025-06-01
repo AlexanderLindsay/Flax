@@ -1,0 +1,113 @@
+module Tests
+
+open Xunit
+open FsUnit
+open Flax.Element
+open Flax.ElementContext
+open Flax.ElementBuilder
+
+let emptyElement seqNum =
+    {
+        SequenceNumber = seqNum;
+        Id = 0;
+        Children = []
+    }
+
+let setId id element =
+    { element with Id = id }
+
+let setStringId id element =
+    id
+    |> buildId
+    |> setId 
+    <| element
+
+let addChildElement child parent =
+    let child' = 
+        match child.Id with
+        | 0 ->
+            buildChildId parent.Id child.SequenceNumber
+            |> setId
+            <| child
+        | _ -> child
+    { parent with
+        Children = child' :: parent.Children
+    }
+
+[<Fact>]
+let ``Element Context - No Elements`` () =
+    let ec = ElementContext ()
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 0
+
+[<Fact>]
+let ``Element Context - One Element`` () =
+    let ec = ElementContext ()
+    ec.OpenElement ()
+    ec.CloseElement ()
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let actual = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setId (buildChildId 0 0)
+    
+    actual
+    |> should equal expected
+
+[<Fact>]
+let ``Element Context - Nested Element`` () =
+    let ec = ElementContext ()
+    ec.OpenElement ()
+    ec.OpenElement ()
+    ec.CloseElement ()
+    ec.CloseElement ()
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let actual = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setId (buildChildId 0 0)
+        |> addChildElement (emptyElement 1)
+    
+    actual
+    |> should equal expected
+
+[<Fact>]
+let ``Element Builder - One Element`` () =
+    let ec = ElementContext ()
+
+    flax {
+        flax
+    } |> build ec
+
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let root = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setId (buildChildId 0 0)
+        |> addChildElement (emptyElement 1)
+    
+    root
+    |> should equal expected

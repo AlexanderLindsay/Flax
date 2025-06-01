@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        // {
+        //     "name": "Run And Debug Tests",
+        //     "type": "coreclr",
+        //     "request": "launch",
+        //     "preLaunchTask": "Build",
+        //     "program": "${workspaceFolder}/Flax.Tests/bin/Debug/net8.0/Flax.Tests.dll",
+        //     "cwd":"${workspaceFolder}",
+        //     "stopAtEntry": false,
+        //     "console": "internalConsole"
+        // }
+    ]
+}

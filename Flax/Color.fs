@@ -1,0 +1,18 @@
+module Flax.Color
+
+type Color =
+    struct
+        val R: int
+        val G: int
+        val B: int
+        val A: int
+        new (r, g, b, a) = { R = r; G = g; B = b; A = a; }
+    end
+
+let color r g b a =
+    new Color (r,g,b,a)
+
+module Colors =
+    let Black = color 0 0 0 255
+    let Red = color 230 41 55 255
+    let Blue = color 0 121 241 255
