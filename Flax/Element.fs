@@ -133,7 +133,7 @@ let buildId (id: string) : ElementId =
     id.GetHashCode()
 
 let buildChildId (parentId: int) (index: int) : ElementId =
-    System.HashCode.Combine(parentId, index)
+    System.HashCode.Combine(parentId, index) + 1
 
 let buildElementId (parentId: ElementId) (index: int) (elementId: ElementId) = 
     match elementId with

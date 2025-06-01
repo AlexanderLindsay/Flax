@@ -40,12 +40,6 @@ type ElementContext () =
     static let closeTopOpenElement state =
         let toClose, withoutToClose = pop state.OpenElements
         let parent, withoutParent = pop withoutToClose
-        let parentId,index =
-            parent
-            |> Option.map (fun p ->
-                p.Id, p.Children.Length
-            )
-            |> Option.defaultValue (0,0)
 
         let finalized =
             toClose
@@ -71,14 +65,14 @@ type ElementContext () =
     static let updateElementContext state msg =
         match msg with
         | OpenElement ->
-            let parentId = 
+            let (parentId, index) = 
                 peek state.OpenElements
-                |> Option.map (fun e -> e.Id)
-                |> Option.defaultValue 0
+                |> Option.map (fun e -> e.Id, e.Children.Length)
+                |> Option.defaultValue (0,0)
             let element =
                 {
                     SequenceNumber = state.SequenceNumber
-                    Id = buildElementId parentId state.SequenceNumber 0;
+                    Id = buildElementId parentId index 0;
                     Children = []
                 }
             { state with

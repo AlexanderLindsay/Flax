@@ -20,14 +20,14 @@ type ElementBuilder () =
     member inline this.Run([<InlineIfLambda>] children: Node) : Node =
         Node (fun ec ->
             ec.OpenElement ()
-            children.Invoke(ec)
+            children.Invoke ec
             ec.CloseElement()
         )
     
     member inline this.Combine([<InlineIfLambda>] x1: Node, [<InlineIfLambda>] x2: Node) =
         Node (fun ec ->
-            x2.Invoke(ec)
-            x1.Invoke(ec)
+            x1.Invoke ec
+            x2.Invoke ec
         )
 
     member inline this.Delay([<InlineIfLambda>] n: unit -> Node) = n()

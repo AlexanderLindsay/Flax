@@ -26,7 +26,7 @@ let addChildElement child parent =
     let child' = 
         match child.Id with
         | 0 ->
-            buildChildId parent.Id child.SequenceNumber
+            buildChildId parent.Id parent.Children.Length
             |> setId
             <| child
         | _ -> child
