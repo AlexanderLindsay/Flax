@@ -2,6 +2,7 @@ module Tests
 
 open Xunit
 open FsUnit
+open Flax.Attributes
 open Flax.Element
 open Flax.ElementContext
 open Flax.ElementBuilder
@@ -13,7 +14,7 @@ let emptyElement seqNum =
         Children = []
     }
 
-let setId id element =
+let setId id element : Element =
     { element with Id = id }
 
 let setStringId id element =
@@ -45,7 +46,7 @@ let ``Element Context - No Elements`` () =
 [<Fact>]
 let ``Element Context - One Element`` () =
     let ec = ElementContext ()
-    ec.OpenElement ()
+    ec.OpenElement []
     ec.CloseElement ()
     let elements = ec.Close ()
 
@@ -66,8 +67,8 @@ let ``Element Context - One Element`` () =
 [<Fact>]
 let ``Element Context - Nested Element`` () =
     let ec = ElementContext ()
-    ec.OpenElement ()
-    ec.OpenElement ()
+    ec.OpenElement []
+    ec.OpenElement []
     ec.CloseElement ()
     ec.CloseElement ()
     let elements = ec.Close ()
@@ -91,8 +92,8 @@ let ``Element Context - Nested Element`` () =
 let ``Element Builder - One Element`` () =
     let ec = ElementContext ()
 
-    flax {
-        flax
+    flax [] {
+        flax []
     } |> build ec
 
     let elements = ec.Close ()
@@ -108,6 +109,34 @@ let ``Element Builder - One Element`` () =
         emptyElement 0
         |> setId (buildChildId 0 0)
         |> addChildElement (emptyElement 1)
+    
+    root
+    |> should equal expected
+
+[<Fact>]
+let ``Element Builder - One Element With Ids`` () =
+    let ec = ElementContext ()
+
+    flax [ Id "Root"] {
+        flax [ Id "Child" ]
+    } |> build ec
+
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let root = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setId (buildId "Root")
+        |> addChildElement (
+            emptyElement 1 
+            |> setId (buildId "Child")
+        )
     
     root
     |> should equal expected

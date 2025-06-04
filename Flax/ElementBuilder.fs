@@ -1,25 +1,29 @@
 module Flax.ElementBuilder
 
+open Attributes
 open ElementContext
 
 type Node = delegate of ElementContext -> unit
 
 let empty = Node (fun ec -> ())
 
-type ElementBuilder () =
+type ElementBuilder (attrs: Attributes list) =
+
+    member _.Attrs = attrs
 
     member inline this.Zero() = empty
+
     member inline this.Yield([<InlineIfLambda>] n: Node) = n
 
     member inline this.Yield(b: ElementBuilder) =
         Node (fun ec ->
-            ec.OpenElement ()
+            ec.OpenElement b.Attrs
             ec.CloseElement ()
         )
 
     member inline this.Run([<InlineIfLambda>] children: Node) : Node =
         Node (fun ec ->
-            ec.OpenElement ()
+            ec.OpenElement this.Attrs
             children.Invoke ec
             ec.CloseElement()
         )
@@ -32,7 +36,7 @@ type ElementBuilder () =
 
     member inline this.Delay([<InlineIfLambda>] n: unit -> Node) = n()
 
-let flax = ElementBuilder ()
+let flax attrs = ElementBuilder attrs
 
 let build elementContext (node: Node) =
     node.Invoke elementContext

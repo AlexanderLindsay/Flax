@@ -1,6 +1,7 @@
 module Flax.ElementContext
 
 open Element
+open Attributes
 
 type ElementContextState = {
     SequenceNumber: int;
@@ -19,7 +20,7 @@ let peek =
     | [] -> None
 
 type ElementContextMessage
-    = OpenElement
+    = OpenElement of Attributes list
     | CloseElement
     | AddProperty
     | CloseContext of AsyncReplyChannel<Element list>
@@ -64,17 +65,26 @@ type ElementContext () =
 
     static let updateElementContext state msg =
         match msg with
-        | OpenElement ->
-            let (parentId, index) = 
-                peek state.OpenElements
-                |> Option.map (fun e -> e.Id, e.Children.Length)
-                |> Option.defaultValue (0,0)
+        | OpenElement attrs ->
+            let elementConfig = buildConfig attrs
+
+            let id =
+                match elementConfig.Id with
+                | Some idString -> buildId idString
+                | None ->
+                    let (parentId, index) = 
+                        peek state.OpenElements
+                        |> Option.map (fun e -> e.Id, e.Children.Length)
+                        |> Option.defaultValue (0,0)
+                    buildChildId parentId index
+
             let element =
                 {
                     SequenceNumber = state.SequenceNumber
-                    Id = buildElementId parentId index 0;
+                    Id = id
                     Children = []
                 }
+
             { state with
                 OpenElements = element :: state.OpenElements
                 SequenceNumber = state.SequenceNumber + 1
@@ -108,8 +118,8 @@ type ElementContext () =
         |> messageLoop 
     )
 
-    member _.OpenElement () = 
-        agent.Post <| OpenElement
+    member _.OpenElement attrs = 
+        agent.Post <| OpenElement attrs
     
     member _.CloseElement () =
         agent.Post CloseElement
