@@ -46,7 +46,7 @@ let ``Element Context - No Elements`` () =
 [<Fact>]
 let ``Element Context - One Element`` () =
     let ec = ElementContext ()
-    ec.OpenElement []
+    ec.OpenElement emptyConfig
     ec.CloseElement ()
     let elements = ec.Close ()
 
@@ -67,8 +67,8 @@ let ``Element Context - One Element`` () =
 [<Fact>]
 let ``Element Context - Nested Element`` () =
     let ec = ElementContext ()
-    ec.OpenElement []
-    ec.OpenElement []
+    ec.OpenElement emptyConfig
+    ec.OpenElement emptyConfig
     ec.CloseElement ()
     ec.CloseElement ()
     let elements = ec.Close ()
@@ -117,8 +117,8 @@ let ``Element Builder - One Element`` () =
 let ``Element Builder - One Element With Ids`` () =
     let ec = ElementContext ()
 
-    flax [ Id "Root"] {
-        flax [ Id "Child" ]
+    flax [ attrs.id "Root" ] {
+        flax [ attrs.id "Child" ]
     } |> build ec
 
     let elements = ec.Close ()

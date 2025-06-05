@@ -20,7 +20,7 @@ let peek =
     | [] -> None
 
 type ElementContextMessage
-    = OpenElement of Attributes list
+    = OpenElement of ElementConfig
     | CloseElement
     | AddProperty
     | CloseContext of AsyncReplyChannel<Element list>
@@ -65,8 +65,7 @@ type ElementContext () =
 
     static let updateElementContext state msg =
         match msg with
-        | OpenElement attrs ->
-            let elementConfig = buildConfig attrs
+        | OpenElement elementConfig ->
 
             let id =
                 match elementConfig.Id with
@@ -118,8 +117,8 @@ type ElementContext () =
         |> messageLoop 
     )
 
-    member _.OpenElement attrs = 
-        agent.Post <| OpenElement attrs
+    member _.OpenElement elementConfig = 
+        agent.Post <| OpenElement elementConfig
     
     member _.CloseElement () =
         agent.Post CloseElement

@@ -7,9 +7,9 @@ type Node = delegate of ElementContext -> unit
 
 let empty = Node (fun ec -> ())
 
-type ElementBuilder (attrs: Attributes list) =
+type ElementBuilder (elementConfig: ElementConfig) =
 
-    member _.Attrs = attrs
+    member _.Config = elementConfig
 
     member inline this.Zero() = empty
 
@@ -17,13 +17,13 @@ type ElementBuilder (attrs: Attributes list) =
 
     member inline this.Yield(b: ElementBuilder) =
         Node (fun ec ->
-            ec.OpenElement b.Attrs
+            ec.OpenElement b.Config
             ec.CloseElement ()
         )
 
     member inline this.Run([<InlineIfLambda>] children: Node) : Node =
         Node (fun ec ->
-            ec.OpenElement this.Attrs
+            ec.OpenElement this.Config
             children.Invoke ec
             ec.CloseElement()
         )
@@ -36,7 +36,10 @@ type ElementBuilder (attrs: Attributes list) =
 
     member inline this.Delay([<InlineIfLambda>] n: unit -> Node) = n()
 
-let flax attrs = ElementBuilder attrs
+let flax attrs = 
+    attrs
+    |> buildConfig
+    |> ElementBuilder
 
 let build elementContext (node: Node) =
     node.Invoke elementContext

@@ -6,7 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="CopyOfBoleroModels.fs" />
     <Compile Include="Color.fs" />
     <Compile Include="Attributes.fs" />
     <Compile Include="Element.fs" />

@@ -119,3 +119,27 @@ and WrapMode
     = NoWrap
     | Newlines
     | Words
+
+type ElementConfig =
+    {
+        Id: string option;
+    }
+
+let emptyConfig = 
+    {
+        Id = None;
+    }
+
+let buildConfig attributes =
+    attributes
+    |> List.fold (fun ec attribute-> 
+        match attribute with
+        | Id idString ->
+            { ec with Id = Some idString }
+        | _ -> ec
+    ) emptyConfig
+
+
+module attrs = 
+    let id str =
+        Id str
