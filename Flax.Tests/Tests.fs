@@ -140,3 +140,65 @@ let ``Element Builder - One Element With Ids`` () =
     
     root
     |> should equal expected
+
+[<Fact>]
+let ``SizingBuilder - Set Width`` () =
+    let actual = 
+        size {
+            Width (fit 1f 2f)
+        }
+    
+    let expected = {
+        Width = Fit (1f, 2f)
+        Height = Fit (0f, floatMax)
+    }
+
+    actual
+    |> should equal expected
+
+[<Fact>]
+let ``SizingBuilder - Set Height`` () =
+    let actual = 
+        size {
+            Height (fit 1f 2f)
+        }
+    
+    let expected = {
+        Width = Fit (0f, floatMax)
+        Height = Fit (1f, 2f)
+    }
+
+    actual
+    |> should equal expected
+
+[<Fact>]
+let ``SizingBuilder - Grow and Fixed`` () =
+    let actual = 
+        size {
+            Width (grow 1f 2f)
+            Height (fixedSize 2f)
+        }
+    
+    let expected = {
+        Width = Grow (1f, 2f)
+        Height = Fixed 2f
+    }
+
+    actual
+    |> should equal expected
+
+[<Fact>]
+let ``SizingBuilder - Grow and Percent`` () =
+    let actual = 
+        size {
+            Width (growo None (Some 3f))
+            Height (percent 50f)
+        }
+    
+    let expected = {
+        Width = Grow (0f, 3f)
+        Height = Percent 50f
+    }
+
+    actual
+    |> should equal expected

@@ -3,6 +3,8 @@ module Flax.Attributes
 open System.Numerics
 open Flax.Color
 
+let floatMax = System.Single.MaxValue
+
 type FloatingConfigProps 
     = Offset of Vector2
     | Expand of Vector2
@@ -49,12 +51,67 @@ type CornerRadius =
         BottomLeft: float32
     }
 
+type [<Struct>] Sizing =
+    {
+        Width: SizingAxis
+        Height: SizingAxis
+    }
+and SizingAxis
+    = Fit of min: float32 * max: float32
+    | Grow of min: float32 * max: float32
+    | Fixed of float32
+    | Percent of float32
+
+let defaultToZero v =
+    v
+    |> Option.defaultValue 0f
+
+let defaultToMax v =
+    v
+    |> Option.defaultValue floatMax
+
+let fito min max =
+    Fit (defaultToZero min, defaultToMax max)
+
+let fit min max =
+    Fit (min, max)
+
+let growo min max =
+    Grow (defaultToZero min, defaultToMax max)
+
+let grow min max =
+    Grow (min, max)
+
+let fixedSize size =
+    Fixed size
+
+let percent size =
+    Percent size
+
+type SizingBuilder () =
+    member _.Yield _ : Sizing = 
+        { 
+            Width = Fit (0f, floatMax)
+            Height = Fit (0f, floatMax) 
+        }
+    member inline _.Run s : Sizing = s
+
+    [<CustomOperation("Width")>]
+    member inline _.Width (s: Sizing, sizingAxis) =
+        { s with Width = sizingAxis }
+
+    [<CustomOperation("Height")>]
+    member inline _.Height (s: Sizing, sizingAxis) =
+        { s with Height = sizingAxis }
+
+let size = SizingBuilder ()
+
 type LayoutProps
     = Direction of LayoutDirection
     | Padding of Padding
     | Gap of uint16
     | ChildAlignment of ChildAlignmentProps list
-    | Sizing of LayoutSizingProps list
+    | Sizing of Sizing
 and LayoutDirection
     = LeftToRight
     | TopToBottom
@@ -69,14 +126,31 @@ and LayoutAlignmentY
     = Top
     | Bottom
     | Center
-and SizingAxis
-    = Fit of min: float32 * max: float32
-    | Grow of min: float32 option * max: float32 option
-    | Fixed of float32
-    | Percent of float32
-and LayoutSizingProps
-    = WidthSizing of SizingAxis
-    | HeightSizing of SizingAxis
+
+type LayoutConfig = 
+    {
+        Sizing: Sizing
+    } 
+
+let defaultSize =
+    size {
+        Width (fit 0f floatMax)
+        Height (fit 0f floatMax)
+    }
+
+let emptyLayout =
+    {
+        Sizing = defaultSize
+    }
+
+let buildLayoutConfig layoutProps =
+    layoutProps
+    |> List.fold (fun l prop-> 
+        match prop with
+        | Sizing size ->
+            { l with Sizing = size }
+        | _ -> l
+    ) emptyLayout 
 
 type BorderProps
     = Color of Color
@@ -92,7 +166,7 @@ and BorderWidth =
 
 type Attributes 
     = Id of string
-    | Layout of LayoutProps list
+    | Layout of LayoutConfig
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
     | Image of ImageId * Vector2
@@ -123,11 +197,13 @@ and WrapMode
 type ElementConfig =
     {
         Id: string option;
-    }
+        Layout: LayoutConfig;
+    } 
 
 let emptyConfig = 
     {
         Id = None;
+        Layout = emptyLayout
     }
 
 let buildConfig attributes =
@@ -139,7 +215,11 @@ let buildConfig attributes =
         | _ -> ec
     ) emptyConfig
 
-
 module attrs = 
     let id str =
         Id str
+    
+    let layout layoutConfigs =
+        layoutConfigs
+        |> buildLayoutConfig
+        |> Layout
