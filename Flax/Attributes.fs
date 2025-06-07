@@ -62,6 +62,27 @@ and SizingAxis
     | Fixed of float32
     | Percent of float32
 
+type LayoutProps
+    = Direction of LayoutDirection
+    | Padding of Padding
+    | Gap of uint16
+    | ChildAlignment of ChildAlignmentProps list
+    | Sizing of Sizing
+and LayoutDirection
+    = LeftToRight
+    | TopToBottom
+and ChildAlignmentProps
+    = AlignmentX of LayoutAlignmentX
+    | AlignmentY of LayoutAlignmentY
+and LayoutAlignmentX
+    = Left
+    | Right
+    | Center
+and LayoutAlignmentY
+    = Top
+    | Bottom
+    | Center
+
 let defaultToZero v =
     v
     |> Option.defaultValue 0f
@@ -94,7 +115,7 @@ type SizingBuilder () =
             Width = Fit (0f, floatMax)
             Height = Fit (0f, floatMax) 
         }
-    member inline _.Run s : Sizing = s
+    member inline _.Run s : LayoutProps = Sizing s
 
     [<CustomOperation("Width")>]
     member inline _.Width (s: Sizing, sizingAxis) =
@@ -106,41 +127,22 @@ type SizingBuilder () =
 
 let size = SizingBuilder ()
 
-type LayoutProps
-    = Direction of LayoutDirection
-    | Padding of Padding
-    | Gap of uint16
-    | ChildAlignment of ChildAlignmentProps list
-    | Sizing of Sizing
-and LayoutDirection
-    = LeftToRight
-    | TopToBottom
-and ChildAlignmentProps
-    = AlignmentX of LayoutAlignmentX
-    | AlignmentY of LayoutAlignmentY
-and LayoutAlignmentX
-    = Left
-    | Right
-    | Center
-and LayoutAlignmentY
-    = Top
-    | Bottom
-    | Center
-
 type LayoutConfig = 
     {
         Sizing: Sizing
+        Direction: LayoutDirection
     } 
 
 let defaultSize =
-    size {
-        Width (fit 0f floatMax)
-        Height (fit 0f floatMax)
+    {
+        Width = fit 0f floatMax
+        Height = fit 0f floatMax
     }
 
 let emptyLayout =
     {
         Sizing = defaultSize
+        Direction = LeftToRight
     }
 
 let buildLayoutConfig layoutProps =
@@ -149,6 +151,8 @@ let buildLayoutConfig layoutProps =
         match prop with
         | Sizing size ->
             { l with Sizing = size }
+        | Direction dr ->
+            { l with Direction = dr }
         | _ -> l
     ) emptyLayout 
 
@@ -212,6 +216,8 @@ let buildConfig attributes =
         match attribute with
         | Id idString ->
             { ec with Id = Some idString }
+        | Layout layout ->
+            { ec with Layout = layout }
         | _ -> ec
     ) emptyConfig
 

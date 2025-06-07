@@ -25,9 +25,54 @@ type ElementContextMessage
     | AddProperty
     | CloseContext of AsyncReplyChannel<Element list>
 
+let toDimensions (elements: Element list) =
+    elements
+    |> List.fold (fun (widths, heights) element ->
+        element.Width :: widths, element.Height :: heights
+    ) ([0f],[0f])
+
+let clampSize axis size =
+    match axis with
+    | Fit (minValue,maxValue) ->
+        min (max size minValue) maxValue
+    | Grow (minValue, maxValue) ->
+        min (max size minValue) maxValue
+    | Fixed value -> value
+    | Percent _ ->
+        0f
+
+let setWidth width element =
+    let width' =
+        width
+        |> clampSize element.Config.Layout.Sizing.Width
+    { element with Width = width' }
+
+let setHeight height element =
+    let height' =
+        height
+        |> clampSize element.Config.Layout.Sizing.Height
+    { element with Height = height' }
+
+let sortChildren element =
+    { element with Children = element.Children |> List.sortBy (fun e -> e.SequenceNumber)}
+
 let finalize element =
     // to layout calculations here
+    let widths,heights = toDimensions element.Children
+    let widthOp, heightOp = 
+        match element.Config.Layout.Direction with
+        | LeftToRight ->
+            List.sum, List.max
+        | TopToBottom ->
+            List.max, List.sum
+    
+    let width = widthOp widths
+    let height = heightOp heights
+
     element
+    |> setWidth width
+    |> setHeight height
+    |> sortChildren
 
 type ElementContext () =
 
@@ -77,12 +122,7 @@ type ElementContext () =
                         |> Option.defaultValue (0,0)
                     buildChildId parentId index
 
-            let element =
-                {
-                    SequenceNumber = state.SequenceNumber
-                    Id = id
-                    Children = []
-                }
+            let element = Element.element elementConfig state.SequenceNumber id
 
             { state with
                 OpenElements = element :: state.OpenElements

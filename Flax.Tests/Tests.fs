@@ -8,20 +8,32 @@ open Flax.ElementContext
 open Flax.ElementBuilder
 
 let emptyElement seqNum =
-    {
-        SequenceNumber = seqNum;
-        Id = 0;
-        Children = []
-    }
+    let config = emptyConfig
+    element config seqNum 0
 
 let setId id element : Element =
     { element with Id = id }
+
+let setWidth_test width (element: Element) =
+    { element with Width = width }
+
+let setConfigDirection direction (element: Element) =
+    { element with Config.Layout.Direction = direction }
+
+let setConfigWidth width (element: Element) =
+    { element with Config.Layout.Sizing.Width = width }
+
+let setHeight_test height (element: Element) =
+    { element with Height = height }
+
+let setConfigHeight height (element: Element) =
+    { element with Config.Layout.Sizing.Height = height }
 
 let setStringId id element =
     id
     |> buildId
     |> setId 
-    <| element
+    <| { element with Config.Id = Some id }
 
 let addChildElement child parent =
     let child' = 
@@ -32,7 +44,7 @@ let addChildElement child parent =
             <| child
         | _ -> child
     { parent with
-        Children = child' :: parent.Children
+        Children = child' :: parent.Children |> List.sortBy (fun e -> e.SequenceNumber)
     }
 
 [<Fact>]
@@ -132,10 +144,10 @@ let ``Element Builder - One Element With Ids`` () =
     
     let expected = 
         emptyElement 0
-        |> setId (buildId "Root")
+        |> setStringId "Root"
         |> addChildElement (
             emptyElement 1 
-            |> setId (buildId "Child")
+            |> setStringId "Child"
         )
     
     root
@@ -148,7 +160,7 @@ let ``SizingBuilder - Set Width`` () =
             Width (fit 1f 2f)
         }
     
-    let expected = {
+    let expected = Sizing {
         Width = Fit (1f, 2f)
         Height = Fit (0f, floatMax)
     }
@@ -163,7 +175,7 @@ let ``SizingBuilder - Set Height`` () =
             Height (fit 1f 2f)
         }
     
-    let expected = {
+    let expected = Sizing {
         Width = Fit (0f, floatMax)
         Height = Fit (1f, 2f)
     }
@@ -179,7 +191,7 @@ let ``SizingBuilder - Grow and Fixed`` () =
             Height (fixedSize 2f)
         }
     
-    let expected = {
+    let expected = Sizing {
         Width = Grow (1f, 2f)
         Height = Fixed 2f
     }
@@ -195,10 +207,188 @@ let ``SizingBuilder - Grow and Percent`` () =
             Height (percent 50f)
         }
     
-    let expected = {
+    let expected = Sizing {
         Width = Grow (0f, 3f)
         Height = Percent 50f
     }
 
     actual
+    |> should equal expected
+
+[<Fact>]
+let ``Simple Layout - Default Direction`` () =
+    let ec = ElementContext ()
+
+    flax [ attrs.id "Root"; ] {
+        flax [ 
+            attrs.id "Child-Wide"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 200f)
+                    Height (fixedSize 100f)
+                }
+            ] 
+        ]
+        flax [ 
+            attrs.id "Child-Tall"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 100f)
+                    Height (fixedSize 200f)
+                }
+            ] 
+        ]
+    } |> build ec
+
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let root = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setStringId "Root"
+        |> setWidth_test 300f 
+        |> setHeight 200f 
+        |> addChildElement (
+            emptyElement 1 
+            |> setStringId "Child-Wide"
+            |> setWidth_test 200f 
+            |> setConfigWidth (Fixed 200f)
+            |> setHeight_test 100f 
+            |> setConfigHeight (Fixed 100f)
+        )
+        |> addChildElement (
+            emptyElement 2 
+            |> setStringId "Child-Tall"
+            |> setWidth_test 100f 
+            |> setConfigWidth (Fixed 100f)
+            |> setHeight_test 200f 
+            |> setConfigHeight (Fixed 200f)
+        )
+    
+    root
+    |> should equal expected
+
+[<Fact>]
+let ``Simple Layout - LeftToRight Direction`` () =
+    let ec = ElementContext ()
+
+    flax [ attrs.id "Root"; attrs.layout [ Direction LeftToRight ] ] {
+        flax [ 
+            attrs.id "Child-Wide"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 200f)
+                    Height (fixedSize 100f)
+                }
+            ] 
+        ]
+        flax [ 
+            attrs.id "Child-Tall"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 100f)
+                    Height (fixedSize 200f)
+                }
+            ] 
+        ]
+    } |> build ec
+
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let root = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setStringId "Root"
+        |> setWidth_test 300f 
+        |> setHeight 200f 
+        |> addChildElement (
+            emptyElement 1 
+            |> setStringId "Child-Wide"
+            |> setWidth_test 200f 
+            |> setConfigWidth (Fixed 200f)
+            |> setHeight_test 100f 
+            |> setConfigHeight (Fixed 100f)
+        )
+        |> addChildElement (
+            emptyElement 2 
+            |> setStringId "Child-Tall"
+            |> setWidth_test 100f 
+            |> setConfigWidth (Fixed 100f)
+            |> setHeight_test 200f 
+            |> setConfigHeight (Fixed 200f)
+        )
+    
+    root
+    |> should equal expected
+
+[<Fact>]
+let ``Simple Layout - TopToBottom Direction`` () =
+    let ec = ElementContext ()
+
+    flax [ attrs.id "Root"; attrs.layout [ Direction TopToBottom ] ] {
+        flax [ 
+            attrs.id "Child-Wide"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 200f)
+                    Height (fixedSize 100f)
+                }
+            ] 
+        ]
+        flax [ 
+            attrs.id "Child-Tall"; 
+            attrs.layout [
+                size {
+                    Width (fixedSize 100f)
+                    Height (fixedSize 200f)
+                }
+            ] 
+        ]
+    } |> build ec
+
+    let elements = ec.Close ()
+
+    elements
+    |> should haveLength 1
+
+    let root = 
+        elements
+        |> List.head
+    
+    let expected = 
+        emptyElement 0
+        |> setStringId "Root"
+        |> setWidth_test 200f 
+        |> setHeight 300f 
+        |> setConfigDirection TopToBottom
+        |> addChildElement (
+            emptyElement 1 
+            |> setStringId "Child-Wide"
+            |> setWidth_test 200f 
+            |> setConfigWidth (Fixed 200f)
+            |> setHeight_test 100f 
+            |> setConfigHeight (Fixed 100f)
+        )
+        |> addChildElement (
+            emptyElement 2 
+            |> setStringId "Child-Tall"
+            |> setWidth_test 100f 
+            |> setConfigWidth (Fixed 100f)
+            |> setHeight_test 200f 
+            |> setConfigHeight (Fixed 200f)
+        )
+    
+    root
     |> should equal expected
