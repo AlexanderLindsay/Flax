@@ -253,7 +253,7 @@ let ``Simple Layout - Default Direction`` () =
         emptyElement 0
         |> setStringId "Root"
         |> setWidth_test 300f 
-        |> setHeight 200f 
+        |> setHeight_test 200f 
         |> addChildElement (
             emptyElement 1 
             |> setStringId "Child-Wide"
@@ -312,7 +312,7 @@ let ``Simple Layout - LeftToRight Direction`` () =
         emptyElement 0
         |> setStringId "Root"
         |> setWidth_test 300f 
-        |> setHeight 200f 
+        |> setHeight_test 200f 
         |> addChildElement (
             emptyElement 1 
             |> setStringId "Child-Wide"
@@ -371,7 +371,7 @@ let ``Simple Layout - TopToBottom Direction`` () =
         emptyElement 0
         |> setStringId "Root"
         |> setWidth_test 200f 
-        |> setHeight 300f 
+        |> setHeight_test 300f 
         |> setConfigDirection TopToBottom
         |> addChildElement (
             emptyElement 1 

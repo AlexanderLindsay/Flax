@@ -6,9 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Color.fs" />
+    <Compile Include="ColorModule.fs" />
     <Compile Include="Attributes.fs" />
     <Compile Include="Element.fs" />
+    <Compile Include="RenderCommand.fs" />
     <Compile Include="ElementContext.fs" />
     <Compile Include="ElementBuilder.fs" />
   </ItemGroup>

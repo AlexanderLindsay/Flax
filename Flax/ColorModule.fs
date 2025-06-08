@@ -1,4 +1,4 @@
-module Flax.Color
+module Flax.ColorModule
 
 type Color =
     struct
@@ -13,6 +13,7 @@ let color r g b a =
     new Color (r,g,b,a)
 
 module Colors =
+    let Transparent = color 0 0 0 0
     let Black = color 0 0 0 255
     let Red = color 230 41 55 255
     let Blue = color 0 121 241 255

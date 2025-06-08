@@ -1,14 +1,14 @@
 {
     "configurations": [
-        // {
-        //     "name": "Run And Debug Tests",
-        //     "type": "coreclr",
-        //     "request": "launch",
-        //     "preLaunchTask": "Build",
-        //     "program": "${workspaceFolder}/Flax.Tests/bin/Debug/net8.0/Flax.Tests.dll",
-        //     "cwd":"${workspaceFolder}",
-        //     "stopAtEntry": false,
-        //     "console": "internalConsole"
-        // }
+        {
+            "name": "Run Raylib",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build-Raylib",
+            "program": "${workspaceFolder}/Flax.Raylib/bin/Debug/net8.0/Flax.Raylib.dll",
+            "cwd":"${workspaceFolder}",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        }
     ]
 }

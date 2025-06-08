@@ -56,18 +56,29 @@ let setHeight height element =
 let sortChildren element =
     { element with Children = element.Children |> List.sortBy (fun e -> e.SequenceNumber)}
 
+let buildGap gap elements = 
+    let l = 
+        elements
+        |> List.length
+    l * int gap
+    |> float32
+
+let noGap _ =
+    0f
+
 let finalize element =
-    // to layout calculations here
+    let layout = element.Config.Layout
     let widths,heights = toDimensions element.Children
-    let widthOp, heightOp = 
-        match element.Config.Layout.Direction with
+    let widthOp, heightOp, widthGapOp, heightGapOp = 
+        match layout.Direction with
         | LeftToRight ->
-            List.sum, List.max
+            List.sum, List.max, buildGap layout.Gap, noGap
         | TopToBottom ->
-            List.max, List.sum
+            List.max, List.sum, noGap, buildGap layout.Gap
     
-    let width = widthOp widths
-    let height = heightOp heights
+    let padding = layout.Padding
+    let width = widthOp widths + float32 padding.Left + float32 padding.Right + widthGapOp element.Children
+    let height = heightOp heights + float32 padding.Top + float32 padding.Bottom + heightGapOp element.Children
 
     element
     |> setWidth width

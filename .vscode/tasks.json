@@ -27,6 +27,19 @@
             "detail": "Build and run the Flax.Tests.fsproj project using dotnet test",
             "dependsOn": [ "Build" ],
             "command": "dotnet test ${workspaceFolder}\\Flax.Tests\\Flax.Tests.fsproj"
-        }
+        },
+        {
+            "type": "shell",
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "label": "Build-Raylib",
+            "detail": "Build the Flax.Raylib.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}\\Flax.Raylib\\Flax.Raylib.fsproj"
+        },
     ]
 }

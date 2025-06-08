@@ -1,5 +1,6 @@
 module Flax.Element
 open Attributes
+open ColorModule
 
 type ElementId = int
 
@@ -11,6 +12,7 @@ type Element =
         Config: ElementConfig
         Width: float32
         Height: float32
+        BackgroundColor: Color
     }
 
 let element config sequenceNumber id =
@@ -21,6 +23,7 @@ let element config sequenceNumber id =
         Config = config
         Width = 0f
         Height = 0f
+        BackgroundColor = config.BackgroundColor
     }
 
 let buildId (id: string) : ElementId =

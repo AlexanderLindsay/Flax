@@ -1,7 +1,7 @@
 module Flax.Attributes
 
 open System.Numerics
-open Flax.Color
+open Flax.ColorModule
 
 let floatMax = System.Single.MaxValue
 
@@ -131,6 +131,8 @@ type LayoutConfig =
     {
         Sizing: Sizing
         Direction: LayoutDirection
+        Padding: Padding
+        Gap: uint16
     } 
 
 let defaultSize =
@@ -143,6 +145,10 @@ let emptyLayout =
     {
         Sizing = defaultSize
         Direction = LeftToRight
+        Padding = {
+            Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+        }
+        Gap = 0us
     }
 
 let buildLayoutConfig layoutProps =
@@ -153,6 +159,10 @@ let buildLayoutConfig layoutProps =
             { l with Sizing = size }
         | Direction dr ->
             { l with Direction = dr }
+        | Padding pad ->
+            { l with Padding = pad }
+        | Gap gap -> 
+            { l with Gap = gap }
         | _ -> l
     ) emptyLayout 
 
@@ -202,12 +212,14 @@ type ElementConfig =
     {
         Id: string option;
         Layout: LayoutConfig;
+        BackgroundColor: Color;
     } 
 
 let emptyConfig = 
     {
         Id = None;
         Layout = emptyLayout
+        BackgroundColor = Colors.Transparent
     }
 
 let buildConfig attributes =
@@ -218,6 +230,8 @@ let buildConfig attributes =
             { ec with Id = Some idString }
         | Layout layout ->
             { ec with Layout = layout }
+        | BackgroundColor color ->
+            { ec with BackgroundColor = color }
         | _ -> ec
     ) emptyConfig
 
@@ -229,3 +243,6 @@ module attrs =
         layoutConfigs
         |> buildLayoutConfig
         |> Layout
+    
+    let backgroundColor color =
+        BackgroundColor color
