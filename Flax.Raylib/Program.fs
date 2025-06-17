@@ -31,6 +31,8 @@ let renderFlax renderCommand =
         let color = color data.BackgroundColor
 
         Raylib.DrawRectangleRec (rectangle, color) 
+    | Text data ->
+        Raylib.DrawText (data.Text, int position.X, int position.Y, 10, color Colors.Black)
 
 let runRayLib () =
     Raylib.InitWindow (800, 400, "Hello World")
@@ -62,6 +64,7 @@ let runRayLib () =
                 }
             ];
         ]
+        flaxText [] "Hello World!"
     }
     |> build ec
 

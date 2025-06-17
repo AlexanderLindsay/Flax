@@ -4,26 +4,59 @@ open ColorModule
 
 type ElementId = int
 
-type Element =
+type ContainerElement =
+    {
+        Children: Element list
+        Config: ElementConfig
+        BackgroundColor: Color
+    }
+and TextElement =
+    {
+        Config: TextElementConfig
+        Text: string
+        FontId: string
+    }
+and ElementType
+    = Container of ContainerElement
+    | TextElement of TextElement
+and Element =
     {
         SequenceNumber: int
         Id: ElementId
-        Children: Element list
-        Config: ElementConfig
         Width: float32
         Height: float32
-        BackgroundColor: Color
+        ElementType: ElementType
     }
 
 let element config sequenceNumber id =
+    let container = 
+        {
+            Children = []
+            Config = config
+            BackgroundColor = config.BackgroundColor
+        }
+
     {
         SequenceNumber = sequenceNumber;
-        Id = id
-        Children = []
-        Config = config
+        Id = id;
         Width = 0f
         Height = 0f
-        BackgroundColor = config.BackgroundColor
+        ElementType = Container container
+    }
+
+let text config sequenceNumber text id=
+    let txt = 
+        {
+            Config = config;
+            Text = text;
+            FontId = config.FontId;
+        }
+    {
+        SequenceNumber = sequenceNumber;
+        Id = id;
+        Width = 0f
+        Height = 0f
+        ElementType = TextElement txt
     }
 
 let buildId (id: string) : ElementId =

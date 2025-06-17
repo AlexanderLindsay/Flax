@@ -17,35 +17,48 @@ let setId id element : Element =
 let setWidth_test width (element: Element) =
     { element with Width = width }
 
+let updateContainer updater element =
+    match element.ElementType with
+    | Container container -> 
+        let container' = updater container
+        { element with ElementType = Container container' }
+    | _ -> element
+
 let setConfigDirection direction (element: Element) =
-    { element with Config.Layout.Direction = direction }
+    element
+    |> updateContainer (fun c -> { c with Config.Layout.Direction = direction })
 
 let setConfigWidth width (element: Element) =
-    { element with Config.Layout.Sizing.Width = width }
+    element
+    |> updateContainer (fun c -> { c with Config.Layout.Sizing.Width = width })
 
 let setHeight_test height (element: Element) =
     { element with Height = height }
 
 let setConfigHeight height (element: Element) =
-    { element with Config.Layout.Sizing.Height = height }
+    element
+    |> updateContainer (fun c -> { c with Config.Layout.Sizing.Height = height })
 
 let setStringId id element =
     id
     |> buildId
     |> setId 
-    <| { element with Config.Id = Some id }
+    <| updateContainer (fun c -> { c with Config.Id = Some id }) element
 
 let addChildElement child parent =
-    let child' = 
-        match child.Id with
-        | 0 ->
-            buildChildId parent.Id parent.Children.Length
-            |> setId
-            <| child
-        | _ -> child
-    { parent with
-        Children = child' :: parent.Children |> List.sortBy (fun e -> e.SequenceNumber)
-    }
+    parent
+    |> updateContainer (fun p -> 
+        let child' = 
+            match child.Id with
+            | 0 ->
+                buildChildId parent.Id p.Children.Length
+                |> setId
+                <| child
+            | _ -> child
+        { p with
+            Children = child' :: p.Children |> List.sortBy (fun e -> e.SequenceNumber)
+        }
+    )
 
 [<Fact>]
 let ``Element Context - No Elements`` () =

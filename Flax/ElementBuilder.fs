@@ -41,5 +41,13 @@ let flax attrs =
     |> buildConfig
     |> ElementBuilder
 
+let flaxText attrs text =
+    let config = 
+        attrs
+        |> buildTextConfig
+    Node (fun ec ->
+        ec.TextElement config text
+    )
+
 let build elementContext (node: Node) =
     node.Invoke elementContext

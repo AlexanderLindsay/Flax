@@ -191,7 +191,8 @@ type Attributes
 and ImageId = string
 
 type TextAttributes
-    = FontId of uint16
+    = Id of string
+    | FontId of string
     | FontSize of uint16
     | HashStringContents of bool
     | LetterSpacing of uint16
@@ -207,6 +208,18 @@ and WrapMode
     = NoWrap
     | Newlines
     | Words
+
+type TextElementConfig =
+    {
+        Id: string option;
+        FontId: string;
+    }
+
+let emptyTextConfig =
+    {
+        Id = None;
+        FontId = "default"
+    }
 
 type ElementConfig =
     {
@@ -226,8 +239,8 @@ let buildConfig attributes =
     attributes
     |> List.fold (fun ec attribute-> 
         match attribute with
-        | Id idString ->
-            { ec with Id = Some idString }
+        | Attributes.Id idString ->
+            { ec with ElementConfig.Id = Some idString }
         | Layout layout ->
             { ec with Layout = layout }
         | BackgroundColor color ->
@@ -235,9 +248,20 @@ let buildConfig attributes =
         | _ -> ec
     ) emptyConfig
 
+let buildTextConfig attributes =
+    attributes
+    |> List.fold (fun tec attribute -> 
+        match attribute with
+        | TextAttributes.Id idString ->
+            { tec with TextElementConfig.Id = Some idString }
+        | FontId fontId ->
+            { tec with FontId = fontId }
+        | _ -> tec
+    ) emptyTextConfig
+
 module attrs = 
     let id str =
-        Id str
+        Attributes.Id str
     
     let layout layoutConfigs =
         layoutConfigs
@@ -246,3 +270,6 @@ module attrs =
     
     let backgroundColor color =
         BackgroundColor color
+    
+    let fontId fontId =
+        FontId fontId
