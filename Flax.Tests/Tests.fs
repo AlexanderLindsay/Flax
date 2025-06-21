@@ -6,6 +6,10 @@ open Flax.Attributes
 open Flax.Element
 open Flax.ElementContext
 open Flax.ElementBuilder
+open Flax.FontMeasurement
+
+let emptyFontMeasurement fontId (text: string) =
+    fontDim (float32 text.Length) 0f
 
 let emptyElement seqNum =
     let config = emptyConfig
@@ -62,7 +66,7 @@ let addChildElement child parent =
 
 [<Fact>]
 let ``Element Context - No Elements`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
     let elements = ec.Close ()
 
     elements
@@ -70,7 +74,7 @@ let ``Element Context - No Elements`` () =
 
 [<Fact>]
 let ``Element Context - One Element`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
     ec.OpenElement emptyConfig
     ec.CloseElement ()
     let elements = ec.Close ()
@@ -91,7 +95,7 @@ let ``Element Context - One Element`` () =
 
 [<Fact>]
 let ``Element Context - Nested Element`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
     ec.OpenElement emptyConfig
     ec.OpenElement emptyConfig
     ec.CloseElement ()
@@ -115,7 +119,7 @@ let ``Element Context - Nested Element`` () =
 
 [<Fact>]
 let ``Element Builder - One Element`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
 
     flax [] {
         flax []
@@ -140,7 +144,7 @@ let ``Element Builder - One Element`` () =
 
 [<Fact>]
 let ``Element Builder - One Element With Ids`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
 
     flax [ attrs.id "Root" ] {
         flax [ attrs.id "Child" ]
@@ -230,7 +234,7 @@ let ``SizingBuilder - Grow and Percent`` () =
 
 [<Fact>]
 let ``Simple Layout - Default Direction`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
 
     flax [ attrs.id "Root"; ] {
         flax [ 
@@ -289,7 +293,7 @@ let ``Simple Layout - Default Direction`` () =
 
 [<Fact>]
 let ``Simple Layout - LeftToRight Direction`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
 
     flax [ attrs.id "Root"; attrs.layout [ Direction LeftToRight ] ] {
         flax [ 
@@ -348,7 +352,7 @@ let ``Simple Layout - LeftToRight Direction`` () =
 
 [<Fact>]
 let ``Simple Layout - TopToBottom Direction`` () =
-    let ec = ElementContext ()
+    let ec = ElementContext emptyFontMeasurement
 
     flax [ attrs.id "Root"; attrs.layout [ Direction TopToBottom ] ] {
         flax [ 

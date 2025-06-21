@@ -2,11 +2,13 @@ module Flax.ElementContext
 
 open Element
 open Attributes
+open FontMeasurement
 
 type ElementContextState = {
     SequenceNumber: int;
     Elements: Element list;
     OpenElements: Element list;
+    FontState: FontState;
 }
 
 let pop =
@@ -89,6 +91,15 @@ let buildGap gap elements =
 let noGap _ =
     0f
 
+//steps for finalization
+//* fit sizing widths
+//* grow & shrink widths
+//* wrap text
+//* fit sizing heights
+//* grow & shrink heights
+//* positions
+//* draw commands
+
 let finalize element =
     match element.ElementType with
     | TextElement _ -> element
@@ -111,13 +122,14 @@ let finalize element =
         |> setHeight height
         |> sortChildren
 
-type ElementContext () =
+type ElementContext (measureFont) =
 
-    static let initElementContext () =
+    static let initElementContext measureFont =
         {
             Elements = []
             OpenElements = []
             SequenceNumber = 0
+            FontState = initFontState measureFont
         }
     
     static let closeTopOpenElement state =
@@ -210,7 +222,7 @@ type ElementContext () =
             return! messageLoop state'
         }
 
-        initElementContext ()
+        initElementContext measureFont
         |> messageLoop 
     )
 

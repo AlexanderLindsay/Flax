@@ -1,7 +1,8 @@
 module Flax.Attributes
 
 open System.Numerics
-open Flax.ColorModule
+open ColorModule
+open FontMeasurement
 
 let floatMax = System.Single.MaxValue
 
@@ -192,7 +193,7 @@ and ImageId = string
 
 type TextAttributes
     = Id of string
-    | FontId of string
+    | FontId of FontId
     | FontSize of uint16
     | HashStringContents of bool
     | LetterSpacing of uint16

@@ -7,6 +7,7 @@ open Flax.RenderCommands
 open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContext
+open Flax.FontMeasurement
 
 let fromCBool cbool : bool =
     CBool.op_Implicit cbool
@@ -37,7 +38,7 @@ let renderFlax renderCommand =
 let runRayLib () =
     Raylib.InitWindow (800, 400, "Hello World")
 
-    let ec = ElementContext ()
+    let ec = ElementContext (fun fontId s -> fontDim (float32 s.Length) 1f)
 
     flax [
         attrs.backgroundColor Colors.Black
