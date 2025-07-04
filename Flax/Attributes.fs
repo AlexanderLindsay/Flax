@@ -214,40 +214,42 @@ type TextElementConfig =
     {
         Id: string option;
         FontId: string;
+        Text: string;
     }
 
 let emptyTextConfig =
     {
         Id = None;
         FontId = "default"
+        Text = ""
     }
 
-type ElementConfig =
+type ContainerElementConfig =
     {
         Id: string option;
         Layout: LayoutConfig;
         BackgroundColor: Color;
     } 
 
-let emptyConfig = 
+let emptyContainerConfig = 
     {
         Id = None;
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
     }
 
-let buildConfig attributes =
+let buildContainerConfig attributes =
     attributes
     |> List.fold (fun ec attribute-> 
         match attribute with
         | Attributes.Id idString ->
-            { ec with ElementConfig.Id = Some idString }
+            { ec with ContainerElementConfig.Id = Some idString }
         | Layout layout ->
             { ec with Layout = layout }
         | BackgroundColor color ->
             { ec with BackgroundColor = color }
         | _ -> ec
-    ) emptyConfig
+    ) emptyContainerConfig
 
 let buildTextConfig attributes =
     attributes

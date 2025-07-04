@@ -28,31 +28,36 @@ and TextData =
         FontId: string
     }
 
-let rec elementToRenderCommand (x: float32, y: float32) (element: Element) =
+let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree =
     match element.ElementType with
     | Container container ->
-        let layout = container.Config.Layout
+        let layout = container.Layout
         let padding = layout.Padding
         let (x', y', renderChildren) =
-            container.Children
-                |> List.fold (fun (cx, cy, prev) child -> 
-                    let (cx', cy', commands') = elementToRenderCommand (cx, cy) child
-                    (cx' + child.Width + float32 layout.Gap, cy', [
-                        yield! prev
-                        yield! commands'
-                    ])
-                ) (x + float32 padding.Left, y + float32 padding.Top, [])
+            tree
+            |> ElementTree.getChildElementIds element.ElementId
+            |> List.choose (fun id ->
+                ElementTree.getElement tree id
+            )
+            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+            |> List.fold (fun (cx, cy, prev) child -> 
+                let (cx', cy', commands') = elementToRenderCommand (cx, cy) child tree
+                (cx' + child.Dimensions.Width + float32 layout.Gap, cy', [
+                    yield! prev
+                    yield! commands'
+                ])
+            ) (x + float32 padding.Left, y + float32 padding.Top, [])
         let finalX = x
         let finalY = y' + float32 padding.Bottom
         finalX, finalY, [
             {
                 RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
-                Id = element.Id
+                Id = element.ElementId
                 BoundingBox = {
                     X = x
                     Y = y
-                    Width = element.Width
-                    Height = element.Height
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
                 }
             }
             yield! renderChildren
@@ -61,25 +66,23 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) =
         x, y, [
             {
                 RenderType = Text { Text = txt.Text; FontId = txt.FontId }
-                Id = element.Id
+                Id = element.ElementId
                 BoundingBox = {
                     X = x
                     Y = y
-                    Width = element.Width
-                    Height = element.Height
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
                 }
             }
         ]
 
 
-let buildRenderCommands (x,y) elements=
-    let _,_,commands = 
-        elements
-        |> List.fold (fun (cx, cy, prev) element -> 
-            let (cx', cy', commands') = elementToRenderCommand (cx, cy) element
-            (cx', cy', [
-                yield! prev
-                yield! commands'
-            ])
-        ) (x, y, [])
-    commands
+let buildRenderCommands (x,y) (tree: ElementTree.ElementTree) =
+    tree.Root
+    |> ElementTree.getElement tree
+    |> Option.map (fun root ->
+        let _,_,commands = 
+            elementToRenderCommand (x,y) root tree
+        commands
+    )
+    |> Option.defaultValue []

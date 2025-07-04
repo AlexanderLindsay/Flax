@@ -1,66 +1,72 @@
 module Flax.Element
 open Attributes
-open ColorModule
 
-type ElementId = int
-
-type ContainerElement =
+type ElementId =
     {
-        Children: Element list
-        Config: ElementConfig
-        BackgroundColor: Color
-    }
-and TextElement =
-    {
-        Config: TextElementConfig
-        Text: string
-        FontId: string
+        SequenceNumber: int;
+        Name: string option;
     }
 and ElementType
-    = Container of ContainerElement
-    | TextElement of TextElement
+    = Container of ContainerElementConfig
+    | TextElement of TextElementConfig
+and ElementDimensions =
+    {
+        Width: float32
+        MinWidth: float32
+        Height: float32
+        MinHeight: float32
+    }
 and Element =
     {
-        SequenceNumber: int
-        Id: ElementId
-        Width: float32
-        Height: float32
+        ElementId: ElementId
+        Dimensions: ElementDimensions
         ElementType: ElementType
     }
 
-let element config sequenceNumber id =
-    let container = 
-        {
-            Children = []
-            Config = config
-            BackgroundColor = config.BackgroundColor
-        }
-
+let emptyDimensions () =
     {
-        SequenceNumber = sequenceNumber;
-        Id = id;
         Width = 0f
+        MinWidth = 0f
         Height = 0f
-        ElementType = Container container
+        MinHeight = 0f
     }
 
-let text config sequenceNumber text id=
+let initWidthDimensions leftRightPadding =
+    {
+        Width = leftRightPadding;
+        MinWidth = leftRightPadding;
+        Height = 0f;
+        MinHeight = 0f;
+    }
+
+let initHeightDimensions topBottomPadding =
+    {
+        Width = 0f;
+        MinWidth = 0f;
+        Height = topBottomPadding;
+        MinHeight = topBottomPadding;
+    }
+
+let element config id =
+    {
+        ElementId = id;
+        Dimensions = emptyDimensions ();
+        ElementType = Container config
+    }
+
+let text config text id=
     let txt = 
-        {
-            Config = config;
+        { config with
             Text = text;
-            FontId = config.FontId;
         }
     {
-        SequenceNumber = sequenceNumber;
-        Id = id;
-        Width = 0f
-        Height = 0f
+        ElementId = id;
+        Dimensions = emptyDimensions ();
         ElementType = TextElement txt
     }
 
-let buildId (id: string) : ElementId =
-    id.GetHashCode()
-
-let buildChildId (parentId: int) (index: int) : ElementId =
-    System.HashCode.Combine(parentId, index) + 1
+let createId sequenceNumber name =
+    {
+        SequenceNumber = sequenceNumber;
+        Name = name;
+    }

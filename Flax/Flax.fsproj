@@ -10,6 +10,7 @@
     <Compile Include="FontMeasurement.fs" />
     <Compile Include="Attributes.fs" />
     <Compile Include="Element.fs" />
+    <Compile Include="ElementTree.fs" />
     <Compile Include="RenderCommand.fs" />
     <Compile Include="ElementContext.fs" />
     <Compile Include="ElementBuilder.fs" />

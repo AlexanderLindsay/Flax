@@ -3,10 +3,18 @@ module Flax.ElementContext
 open Element
 open Attributes
 open FontMeasurement
+open ElementTree
+
+let epsilon = 0.01f
+let float_max = System.Single.MaxValue
+
+let withInEpsilon a b =
+    let diff = a - b
+    diff < epsilon && diff > -epsilon
 
 type ElementContextState = {
     SequenceNumber: int;
-    Elements: Element list;
+    Tree: ElementTree.ElementTree;
     OpenElements: Element list;
     FontState: FontState;
 }
@@ -22,64 +30,39 @@ let peek =
     | [] -> None
 
 type ElementContextMessage
-    = OpenElement of ElementConfig
+    = OpenElement of ContainerElementConfig
     | CloseElement
     | AddTextElement of TextElementConfig * string
-    | CloseContext of AsyncReplyChannel<Element list>
+    | GetElements of AsyncReplyChannel<ElementTree.ElementTree>
 
-let toDimensions (elements: Element list) =
-    elements
-    |> List.fold (fun (widths, heights) element ->
-        element.Width :: widths, element.Height :: heights
-    ) ([0f],[0f])
+let clamp minValue maxValue value =
+    max minValue value
+    |> min maxValue
 
 let clampSize axis size =
     match axis with
     | Fit (minValue,maxValue) ->
-        min (max size minValue) maxValue
+        clamp minValue maxValue size
     | Grow (minValue, maxValue) ->
-        min (max size minValue) maxValue
+        clamp minValue maxValue size
     | Fixed value -> value
     | Percent _ ->
         0f
 
-let setWidth width element =
-    let limit =
-        match element.ElementType with
-        | Container container ->
-            let axis = container.Config.Layout.Sizing.Width
-            clampSize axis
-        | _ -> id
-    let width' =
-        width
-        |> limit
-    { element with Width = width' }
+let clampWidth axis dimensions =
+    { dimensions with
+        ElementDimensions.Width = clampSize axis dimensions.Width
+        MinWidth = clampSize axis dimensions.MinWidth
+    }
 
-let setHeight height element =
-    let limit =
-        match element.ElementType with
-        | Container container ->
-            let axis = container.Config.Layout.Sizing.Height
-            clampSize axis
-        | _ -> id
-    let height' =
-        height
-        |> limit
-    { element with Height = height' }
-
-let sortChildren element =
-    match element.ElementType with
-    | Container container ->
-        let container' = { container with Children = container.Children |> List.sortBy (fun e -> e.SequenceNumber)}
-        { element with ElementType = Container container' }
-    | _ -> element
-
-let addChild element child =
-    match element.ElementType with
-    | Container container ->
-        let container' = { container with Children = child :: container.Children }
-        { element with ElementType = Container container' }
-    | _ -> element
+let clampHeight axis dimensions =
+    { dimensions with
+        ElementDimensions.Height = clampSize axis dimensions.Height
+        MinHeight = clampSize axis dimensions.MinHeight
+    }
+    
+let setDimensions element dimensions = 
+    { element with Dimensions = dimensions }
 
 let buildGap gap elements = 
     let l = 
@@ -91,125 +74,486 @@ let buildGap gap elements =
 let noGap _ =
     0f
 
+let getSizeAxisMax sizingAxis =
+    match sizingAxis with
+    | Percent _ -> 0f
+    | Grow (_, m) -> m
+    | Fit (_, m) -> m
+    | Fixed f -> f
+
+let getLayout element =
+    match element.ElementType with
+    | TextElement _ ->
+        emptyLayout
+    | Container config ->
+        config.Layout
+
+type AxisMethods =
+    {
+        GetSize: Element -> float32
+        GetMinSize: Element -> float32
+        GetPadding: LayoutConfig -> float32
+        CheckAlongAxis: LayoutConfig -> bool
+        GetSizeAxis: LayoutConfig -> SizingAxis
+        UpdateElementSize: ElementTree -> ElementId -> float32 -> ElementTree
+    }
+
+let rec shrink axis tree sizeToDistribute resizableElements =
+    match sizeToDistribute < -epsilon && List.length resizableElements > 0 with
+    | false ->
+        tree, 0f, []
+    | true ->
+        let (largest, _, sizeToAdd) =
+            resizableElements
+            |> List.choose (getElement tree)
+            |> List.fold (fun (largest, secondLargest, toAdd) element ->
+                let elementSize = axis.GetSize element
+                match elementSize with
+                | es when withInEpsilon es largest ->
+                    (largest, secondLargest, toAdd)
+                | es when es > largest ->
+                    (es, largest, toAdd)
+                | es when es < largest ->
+                    let second = max secondLargest es
+                    (largest, second, second - largest)
+                | _ ->
+                    (largest, secondLargest, toAdd)
+            ) (0f, 0f, sizeToDistribute)
+        
+        let sizeToAdd' = max sizeToAdd (sizeToDistribute / float32 resizableElements.Length)
+        let (tree', resizableElements', delta) = 
+            resizableElements
+            |> List.choose (getElement tree)
+            |> List.fold (fun (t, r, sizeDelta) element ->
+                let minSize = axis.GetMinSize element
+                let previousSize = axis.GetSize element
+                let shouldAdjust = withInEpsilon previousSize largest 
+                match shouldAdjust with
+                | false -> (t, r, sizeDelta)
+                | true ->
+                    let adjusted = previousSize + sizeToAdd'
+                    match adjusted <= minSize with
+                    | false ->
+                        axis.UpdateElementSize t element.ElementId adjusted, 
+                        r,
+                        sizeDelta + (adjusted - previousSize)
+                    | true ->
+                        axis.UpdateElementSize t element.ElementId minSize, 
+                        List.where (fun (re: ElementId) -> re <> element.ElementId) r,
+                        sizeDelta + (minSize - previousSize)
+            ) (tree, resizableElements, 0f)
+        let shrinkRemaining = sizeToDistribute - delta
+        shrink axis tree' shrinkRemaining resizableElements'
+
+let rec grow axis tree sizeToDistribute resizableElements =
+    match sizeToDistribute > epsilon && List.length resizableElements > 0 with
+    | false ->
+        tree, 0f, []
+    | true ->
+        let (smallest, _, sizeToAdd) = 
+            resizableElements
+            |> List.choose (getElement tree)
+            |> List.fold (fun (smallest, secondSmallest, toAdd) element ->
+                let elementSize = axis.GetSize element
+                match elementSize with
+                | es when withInEpsilon es smallest ->
+                    (smallest, secondSmallest, toAdd)
+                | es when es < smallest ->
+                    (es, smallest, toAdd)
+                | es when es > smallest ->
+                    let second = min secondSmallest es
+                    (smallest, second, second - smallest)
+                | _ ->
+                    (smallest, secondSmallest, toAdd)
+            ) (float_max, float_max, sizeToDistribute)
+        
+        let sizeToAdd' = min sizeToAdd (sizeToDistribute / float32 resizableElements.Length)
+        let (tree', resizableElements', delta) = 
+            resizableElements
+            |> List.choose (getElement tree)
+            |> List.fold (fun (t, r, sizeDelta) element ->
+                let maxSize = 
+                    getLayout element
+                    |> axis.GetSizeAxis
+                    |> getSizeAxisMax
+                let previousSize = axis.GetSize element
+                let shouldAdjust = withInEpsilon previousSize smallest 
+                match shouldAdjust with
+                | false -> (t, r, sizeDelta)
+                | true ->
+                    let adjusted = previousSize + sizeToAdd'
+                    match adjusted >= maxSize with
+                    | false ->
+                        axis.UpdateElementSize t element.ElementId adjusted, 
+                        r, 
+                        sizeDelta + (adjusted - previousSize)
+                    | true ->
+                        axis.UpdateElementSize t element.ElementId maxSize, 
+                        List.where (fun (re: ElementId) -> re <> element.ElementId) r,
+                        sizeDelta + (maxSize - previousSize)
+            ) (tree, resizableElements, 0f)
+        let shrinkRemaining = sizeToDistribute - delta
+        shrink axis tree' shrinkRemaining resizableElements'
+
+type GrowShrinkData =
+    {
+        Index: int;
+        InnerContentSize: float32;
+        GrowContainerCount: int;
+        TotalPaddingAndGaps: float32;
+        ResizableElements: ElementId list;
+    }
+
+let growAndShrink axis tree =
+    tree
+    |> updateElement tree.Root (fun _ root ->
+        let layout = getLayout root
+        let widthUpdate = 
+            match layout.Sizing.Width with
+            | Percent _ -> root
+            | Grow (gMin, gMax) ->
+                { root with Dimensions.Width = clamp gMin gMax root.Dimensions.Width }
+            | Fit (fMin, fMax) ->
+                { root with Dimensions.Width = clamp fMin fMax root.Dimensions.Width }
+            | Fixed f ->
+                { root with Dimensions.Width = clamp f f root.Dimensions.Width }
+        match layout.Sizing.Height with
+        | Percent _ -> root
+        | Grow (gMin, gMax) ->
+            { root with Dimensions.Height = clamp gMin gMax root.Dimensions.Height }
+        | Fit (fMin, fMax) ->
+            { root with Dimensions.Height = clamp fMin fMax root.Dimensions.Height }
+        | Fixed f ->
+            { root with Dimensions.Height = clamp f f root.Dimensions.Height }
+    )
+    |> breadthFirstSearch
+    |> Seq.fold (fun currentTree parentId ->
+        match getElement currentTree parentId with
+        | None -> currentTree
+        | Some parent ->
+            let parentLayout = getLayout parent
+            let parentSize = axis.GetSize parent
+            let parentPadding = axis.GetPadding parentLayout
+            let sizingAlongAxis = axis.CheckAlongAxis parentLayout
+            let gap = 
+                parentLayout.Gap
+                |> float32
+            
+            let childElements =
+                currentTree
+                |> getChildElementIds parent.ElementId
+                |> List.choose (getElement tree)
+            
+            let growShrinkData = 
+                childElements
+                |> List.fold (fun acc child ->
+                    let childLayout = getLayout child
+                    let childSize = axis.GetSize child
+                    let childSizeAxis = axis.GetSizeAxis childLayout
+
+                    match sizingAlongAxis with
+                    | true ->
+                        let (sizeDelta, incrementGrowContainer, resizeable) =
+                            match childSizeAxis with
+                            | Percent _ ->
+                                (0f, false, false)
+                            | Grow _ ->
+                                (childSize, true, true)
+                            | Fit _ ->
+                                (childSize, false, true)
+                            | Fixed _ ->
+                                (childSize, false, false)
+                        { acc with
+                            Index = acc.Index + 1
+                            InnerContentSize = acc.InnerContentSize + sizeDelta + if acc.Index > 0 then gap else 0f;
+                            GrowContainerCount = acc.GrowContainerCount + if incrementGrowContainer then 1 else 0;
+                            TotalPaddingAndGaps = acc.TotalPaddingAndGaps + if acc.Index > 0 then gap else 0f;
+                            ResizableElements = if resizeable then child.ElementId :: acc.ResizableElements else acc.ResizableElements;
+                        }
+                    | false ->
+                        let resizable =
+                            match childSizeAxis with
+                            | Percent _ -> acc.ResizableElements
+                            | Grow _ -> child.ElementId :: acc.ResizableElements
+                            | Fit _ -> child.ElementId :: acc.ResizableElements
+                            | Fixed _ -> acc.ResizableElements
+                        { acc with
+                            Index = acc.Index + 1;
+                            InnerContentSize = max childSize acc.InnerContentSize;
+                            ResizableElements = resizable;
+                        }
+                ) { Index = 0; InnerContentSize = 0f; GrowContainerCount = 0; TotalPaddingAndGaps = parentPadding; ResizableElements = []; }
+            
+            //expand percentage containers
+            let (currentTree', innerContentSize) = 
+                childElements
+                |> List.fold (fun (t, innerContentSize) child ->
+                    let childLayout = getLayout child
+                    let childSizeAxis = axis.GetSizeAxis childLayout
+
+                    match childSizeAxis with
+                    | Percent percent ->
+                        let childSize = (parentSize - growShrinkData.TotalPaddingAndGaps) * percent
+                        let t' =
+                            axis.UpdateElementSize t child.ElementId childSize
+                        (t', innerContentSize + childSize)
+                    | _ -> (t, innerContentSize)
+                ) (currentTree, growShrinkData.InnerContentSize)
+            
+            let growShrinkData' = { growShrinkData with InnerContentSize = innerContentSize }
+
+            match sizingAlongAxis with
+            | false ->
+                growShrinkData'.ResizableElements
+                |> List.choose (getElement currentTree')
+                |> List.fold (fun t child ->
+                    let childLayout = getLayout child
+                    let childSizeAxis = axis.GetSizeAxis childLayout
+                    let minSize = child.Dimensions.MinWidth
+                    let childSize = child.Dimensions.Width
+                    let maxSize = parentSize - parentPadding
+
+                    let growChildSize = 
+                        match childSizeAxis with
+                        | Grow (_, gMax) ->
+                            min maxSize gMax
+                        | _ -> childSize
+                    
+                    let childSize' =
+                        clamp minSize maxSize growChildSize
+                    
+                    axis.UpdateElementSize t child.ElementId childSize'
+                ) currentTree'
+            | true ->
+                let sizeToDistribute = parentSize - parentPadding - innerContentSize;
+                match sizeToDistribute < 0f with
+                | true -> // not enough space - compress children
+                    let (shrunkenTree, _, _) = shrink axis currentTree' sizeToDistribute growShrinkData'.ResizableElements
+                    shrunkenTree
+                | false -> // distribute extra space
+                    let elementsToGrow = 
+                        growShrinkData'.ResizableElements
+                        |> List.choose (getElement currentTree')
+                        |> List.filter (fun element ->
+                            let layout = getLayout element
+                            let sizeAxis = axis.GetSizeAxis layout
+                            match sizeAxis with
+                            | Grow _ -> true
+                            | _ -> false
+                        )
+                        |> List.map (fun element -> element.ElementId)
+                    let (expandedTree, _, _) = grow axis currentTree' sizeToDistribute elementsToGrow
+                    expandedTree
+    ) tree
+
+let growAndShrinkXAxis tree =
+    let axis = {
+        GetSize = (fun e -> e.Dimensions.Width)
+        GetMinSize = (fun e -> e.Dimensions.MinWidth)
+        GetPadding = (fun l -> 
+            l.Padding.Left + l.Padding.Right
+            |> float32
+        )
+        CheckAlongAxis = (fun l ->
+            match l.Direction with
+            | LeftToRight -> true
+            | TopToBottom -> false
+        )
+        GetSizeAxis = (fun l ->
+            l.Sizing.Width
+        )
+        UpdateElementSize = (fun tree elementId size ->
+            tree
+            |> updateElement elementId (fun _ e ->
+                { e with Dimensions.Width = size }
+            )
+        )
+    }
+    growAndShrink axis tree
+
+let growAndShrinkYAxis tree =
+    let axis = {
+        GetSize = (fun e -> e.Dimensions.Height)
+        GetMinSize = (fun e -> e.Dimensions.MinHeight)
+        GetPadding = (fun l -> 
+            l.Padding.Top + l.Padding.Bottom
+            |> float32
+        )
+        CheckAlongAxis = (fun l ->
+            match l.Direction with
+            | LeftToRight -> false
+            | TopToBottom -> true
+        )
+        GetSizeAxis = (fun l ->
+            l.Sizing.Height
+        )
+        UpdateElementSize = (fun tree elementId size ->
+            tree
+            |> updateElement elementId (fun _ e ->
+                { e with Dimensions.Height = size }
+            )
+        )
+    }
+    growAndShrink axis tree
+
 //steps for finalization
-//* fit sizing widths
 //* grow & shrink widths
 //* wrap text
-//* fit sizing heights
 //* grow & shrink heights
 //* positions
 //* draw commands
 
-let finalize element =
+let finalize state =
+    state.Tree
+    |> growAndShrinkXAxis
+    //wrap text
+    //aspect ratios
+    //text wrapping propagation of heights
+    |> growAndShrinkYAxis
+    //aspect rations again
+    //zindex sorting
+    //positions
+    //drawCommands
+
+// distribute width or height depending on layout
+// clamp values
+let closeContainer element (container: ContainerElementConfig) tree =
+    let layout = container.Layout
+    let leftRightPadding = float32 <| layout.Padding.Left + layout.Padding.Right
+    let topBottomPadding = float32 <| layout.Padding.Top + layout.Padding.Bottom
+
+    let children =
+        tree
+        |> getChildElementIds element.ElementId
+        |> List.choose (fun id -> getElement tree id)
+
+    let dimensions = 
+        match layout.Direction with
+        | LeftToRight ->
+            let leftToRight =
+                children
+                |> List.fold (fun dim child -> 
+                    { dim with
+                        ElementDimensions.Width = child.Dimensions.Width + dim.Width
+                        MinWidth = child.Dimensions.MinWidth + dim.MinWidth
+                        Height = max (child.Dimensions.Height + topBottomPadding) dim.Height
+                        MinHeight = max (child.Dimensions.MinHeight + topBottomPadding) dim.MinHeight
+                    }
+                ) (initWidthDimensions leftRightPadding)
+            let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
+            { leftToRight with 
+                Width = leftToRight.Width + childGap
+                MinWidth = leftToRight.MinWidth + childGap
+            }
+        | TopToBottom ->
+            let topToBottom =
+                children
+                |> List.fold (fun dim child -> 
+                    { dim with
+                        ElementDimensions.Height = child.Dimensions.Height + dim.Height
+                        MinHeight = child.Dimensions.MinHeight + dim.MinHeight
+                        Width = max (child.Dimensions.Width + leftRightPadding) dim.Width
+                        MinWidth = max (child.Dimensions.MinWidth + leftRightPadding) dim.MinWidth
+                    }
+                ) (initHeightDimensions topBottomPadding)
+            let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
+            { topToBottom with 
+                Height = topToBottom.Height + childGap
+                MinHeight = topToBottom.MinHeight + childGap
+            }
+    dimensions
+    |> clampWidth layout.Sizing.Width
+    |> clampHeight layout.Sizing.Height
+    |> setDimensions element
+
+let closeElement (element: Element) tree =
     match element.ElementType with
     | TextElement _ -> element
     | Container container ->
-        let layout = container.Config.Layout
-        let widths,heights = toDimensions container.Children
-        let widthOp, heightOp, widthGapOp, heightGapOp = 
-            match layout.Direction with
-            | LeftToRight ->
-                List.sum, List.max, buildGap layout.Gap, noGap
-            | TopToBottom ->
-                List.max, List.sum, noGap, buildGap layout.Gap
-        
-        let padding = layout.Padding
-        let width = widthOp widths + float32 padding.Left + float32 padding.Right + widthGapOp container.Children
-        let height = heightOp heights + float32 padding.Top + float32 padding.Bottom + heightGapOp container.Children
+        closeContainer element container tree
 
-        element
-        |> setWidth width
-        |> setHeight height
-        |> sortChildren
+let closeOpenElement state =
+    let toClose, withoutToClose = pop state.OpenElements
+    let parent, _ = pop withoutToClose
+
+    let elementTree', openElements' =
+        match toClose, parent with
+        | Some c, Some p ->
+            let tree' =
+                state.Tree
+                |> addChildElement p.ElementId c
+                |> updateElement c.ElementId (fun t e ->
+                    closeElement e t
+                )
+            (tree', withoutToClose)
+        | Some c, None ->
+            let tree' =
+                state.Tree
+                |> addElement c
+                |> updateElement c.ElementId (fun t e ->
+                    closeElement e t
+                )
+            (tree', withoutToClose)
+        | None, _ -> (state.Tree, withoutToClose)
+
+    { state with
+        Tree = elementTree'
+        OpenElements = openElements'
+    }
+
+let constructElementId state configId =
+    let id = createId state.SequenceNumber configId
+    id
 
 type ElementContext (measureFont) =
 
     static let initElementContext measureFont =
+        let rootId = createId 0 <| Some "root"
+        let root = element emptyContainerConfig rootId
+
         {
-            Elements = []
-            OpenElements = []
-            SequenceNumber = 0
+            Tree = createTree root
+            OpenElements = [root]
+            SequenceNumber = 1
             FontState = initFontState measureFont
         }
-    
-    static let closeTopOpenElement state =
-        let toClose, withoutToClose = pop state.OpenElements
-        let parent, withoutParent = pop withoutToClose
-
-        let finalized =
-            toClose
-            |> Option.map finalize
-
-        let openElements', elements' = 
-            match finalized, parent with
-            | Some f, Some p ->
-                let p' = addChild p f
-                p' :: withoutParent, state.Elements
-            | Some f, None ->
-                [], f :: state.Elements
-            | None, Some p ->
-                p :: withoutParent, state.Elements
-            | None, None ->
-                withoutParent, state.Elements
-
-        { state with
-            Elements = elements'
-            OpenElements = openElements'
-        }
-    
-    static let constructElementId state configId =
-        let id =
-            match configId with
-            | Some idString -> buildId idString
-            | None ->
-                let (parentId, index) = 
-                    peek state.OpenElements
-                    |> Option.bind (fun e ->
-                        match e.ElementType with
-                        | Container container -> Some (e.Id, container)
-                        | _ -> None
-                    )
-                    |> Option.map (fun (eId, e) -> 
-                        eId, e.Children.Length)
-                    |> Option.defaultValue (0,0)
-                buildChildId parentId index
-        id
 
     static let updateElementContext state msg =
         match msg with
         | OpenElement elementConfig ->
             let id = constructElementId state elementConfig.Id
 
-            let element = Element.element elementConfig state.SequenceNumber id
+            let element = Element.element elementConfig id
 
             { state with
                 OpenElements = element :: state.OpenElements
                 SequenceNumber = state.SequenceNumber + 1
             }
         | CloseElement ->
-            closeTopOpenElement state
+            closeOpenElement state
         | AddTextElement (config: TextElementConfig, text) ->
             let id = constructElementId state config.Id
-            let txt = Element.text config state.SequenceNumber text id
-            let (container, remaining) = pop state.OpenElements
-            match container with
-            | Some c ->
-                let container' =
-                    addChild c txt
+            let txt = Element.text config text id
+            let (parent, remaining) = pop state.OpenElements
+            match parent with
+            | Some p ->
+                let tree' =
+                    state.Tree
+                    |> addChildElement p.ElementId txt
                 { state with
-                    OpenElements = container' :: remaining
-                    SequenceNumber = state.SequenceNumber + 1
+                    Tree = tree';
+                    SequenceNumber = state.SequenceNumber + 1;
                 }
             | _ -> state
-        | CloseContext channel ->
-            // close any unclosed elements (and the root which wouldn't have been closed)
+        | GetElements channel ->
             let mutable finalState = state
             while finalState.OpenElements.Length > 0 do
-                finalState <- closeTopOpenElement finalState
+                finalState <- closeOpenElement finalState
+            let tree = 
+                finalState
+                |> finalize
+            channel.Reply tree
 
-            finalState.Elements
-            |> List.sortBy (fun e -> e.SequenceNumber)
-            |> channel.Reply
             state
 
     let agent = MailboxProcessor.Start(fun inbox ->
@@ -236,4 +580,4 @@ type ElementContext (measureFont) =
         agent.Post <| AddTextElement (textConfig, text)
     
     member _.Close () =
-        agent.PostAndReply ((fun channel -> CloseContext channel), 10)
+        agent.PostAndReply ((fun channel -> GetElements channel), 100)

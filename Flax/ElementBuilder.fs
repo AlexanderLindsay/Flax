@@ -7,7 +7,7 @@ type Node = delegate of ElementContext -> unit
 
 let empty = Node (fun ec -> ())
 
-type ElementBuilder (elementConfig: ElementConfig) =
+type ElementBuilder (elementConfig: ContainerElementConfig) =
 
     member _.Config = elementConfig
 
@@ -38,7 +38,7 @@ type ElementBuilder (elementConfig: ElementConfig) =
 
 let flax attrs = 
     attrs
-    |> buildConfig
+    |> buildContainerConfig
     |> ElementBuilder
 
 let flaxText attrs text =
