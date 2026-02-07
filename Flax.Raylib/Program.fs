@@ -33,12 +33,19 @@ let renderFlax renderCommand =
 
         Raylib.DrawRectangleRec (rectangle, color) 
     | Text data ->
-        Raylib.DrawText (data.Text, int position.X, int position.Y, 10, color Colors.Black)
+        let font = Raylib.GetFontDefault()
+        Raylib.DrawTextEx (font, data.Text, position,
+            10f, 1f, color data.TextColor)
 
 let runRayLib () =
-    Raylib.InitWindow (800, 400, "Hello World")
+    Raylib.InitWindow (1000, 400, "Hello World")
 
-    let ec = ElementContext (fun fontId s -> fontDim (float32 s.Length) 1f)
+    let ec = ElementContext (fun fontId s -> 
+        let font = Raylib.GetFontDefault()
+        let dim = Raylib.MeasureTextEx(font, s, 10f, 1f)
+        let x = if s = " " then dim.X + 2f else dim.X
+        fontDim x dim.Y
+    )
 
     flax [
         attrs.backgroundColor Colors.Black
@@ -61,11 +68,13 @@ let runRayLib () =
             attrs.layout [ 
                 size { 
                     Width (fixedSize 200f)
-                    Height (fixedSize 200f)
+                    Height (fixedSize 350f)
                 }
             ];
         ]
-        flaxText [] "Hello World!"
+        flaxText [
+            attrs.fontColor Colors.White
+        ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
     }
     |> build ec
 

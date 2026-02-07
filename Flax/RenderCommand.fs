@@ -26,6 +26,7 @@ and TextData =
     {
         Text: string
         FontId: string
+        TextColor: Color
     }
 
 let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree =
@@ -65,7 +66,7 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
     | TextElement txt ->
         x, y, [
             {
-                RenderType = Text { Text = txt.Text; FontId = txt.FontId }
+                RenderType = Text { Text = txt.Text; FontId = txt.FontId; TextColor = txt.TextColor }
                 Id = element.ElementId
                 BoundingBox = {
                     X = x

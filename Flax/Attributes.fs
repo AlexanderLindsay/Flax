@@ -215,6 +215,7 @@ type TextElementConfig =
         Id: string option;
         FontId: string;
         Text: string;
+        TextColor: Color;
     }
 
 let emptyTextConfig =
@@ -222,6 +223,7 @@ let emptyTextConfig =
         Id = None;
         FontId = "default"
         Text = ""
+        TextColor = Colors.Black
     }
 
 type ContainerElementConfig =
@@ -259,6 +261,8 @@ let buildTextConfig attributes =
             { tec with TextElementConfig.Id = Some idString }
         | FontId fontId ->
             { tec with FontId = fontId }
+        | TextColor color ->
+            { tec with TextColor = color }
         | _ -> tec
     ) emptyTextConfig
 
@@ -276,3 +280,6 @@ module attrs =
     
     let fontId fontId =
         FontId fontId
+    
+    let fontColor color =
+        TextColor color

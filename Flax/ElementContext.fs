@@ -505,6 +505,34 @@ let constructElementId state configId =
     let id = createId state.SequenceNumber configId
     id
 
+let addTextElement (config: TextElementConfig) text state =
+    let id = constructElementId state config.Id
+    let txtElement = Element.text config text id
+
+    let fontState, fontDim = measureFont state.FontState config.FontId text
+    let state' = { state with FontState = fontState }
+    let element = 
+        { txtElement with 
+            Dimensions = {
+                Width = fontDim.Width
+                Height = fontDim.Height
+                MinWidth = fontDim.MinWidth
+                MinHeight = fontDim.MinHeight
+            }
+        }
+
+    let parent, _ = pop state'.OpenElements
+    match parent with
+    | Some p ->
+        let tree' =
+            state'.Tree
+            |> addChildElement p.ElementId element
+        { state' with
+            Tree = tree';
+            SequenceNumber = state.SequenceNumber + 1;
+        }
+    | _ -> state'
+
 type ElementContext (measureFont) =
 
     static let initElementContext measureFont =
@@ -532,19 +560,8 @@ type ElementContext (measureFont) =
         | CloseElement ->
             closeOpenElement state
         | AddTextElement (config: TextElementConfig, text) ->
-            let id = constructElementId state config.Id
-            let txt = Element.text config text id
-            let (parent, remaining) = pop state.OpenElements
-            match parent with
-            | Some p ->
-                let tree' =
-                    state.Tree
-                    |> addChildElement p.ElementId txt
-                { state with
-                    Tree = tree';
-                    SequenceNumber = state.SequenceNumber + 1;
-                }
-            | _ -> state
+            state
+            |> addTextElement config text
         | GetElements channel ->
             let mutable finalState = state
             while finalState.OpenElements.Length > 0 do
@@ -580,4 +597,4 @@ type ElementContext (measureFont) =
         agent.Post <| AddTextElement (textConfig, text)
     
     member _.Close () =
-        agent.PostAndReply ((fun channel -> GetElements channel), 100)
+        agent.PostAndReply ((fun channel -> GetElements channel), -1)
