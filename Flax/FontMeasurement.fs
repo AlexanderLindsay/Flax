@@ -105,7 +105,17 @@ let buildLines limit spaceDim wordDims =
 
 let measureFont state fontId (text: string) =
     
-    measureString state fontId text
+    let state', maxDim = measureString state fontId text
+
+    let final, minWidth =
+        text.Split(' ')
+        |> List.ofArray
+        |> List.fold (fun (s, maxWidth) word -> 
+            let (s', dim) = measureString s fontId word
+            (s', max maxWidth dim.Width)
+        ) (state', 0f)
+
+    state', { maxDim with MinWidth = minWidth }
     // let words = 
     //     text.Split(' ')
     //     |> List.ofArray

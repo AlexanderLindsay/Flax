@@ -97,12 +97,17 @@ let runRayLib () =
         flax [ 
             attrs.backgroundColor Colors.Blue; 
             attrs.layout [ 
+                Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
                 size { 
                     Width (fixedSize 200f)
                     Height (fixedSize 200f)
                 }
             ];
-        ]
+        ] {
+            flaxText [
+                attrs.fontColor Colors.White
+            ] "Here is some text in a fixed sized box, lots of text, lots of text, lots of text"
+        }
         flax [ 
             attrs.backgroundColor Colors.Red; 
             attrs.layout [ 
