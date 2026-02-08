@@ -9,6 +9,42 @@ open Flax.ElementBuilder
 open Flax.ElementContext
 open Flax.FontMeasurement
 
+type StoredFont = {
+    Font: Raylib_cs.Font
+    Size: float32
+    Spacing: float32
+}
+
+type FontStore = {
+    Fonts: Map<string, StoredFont>
+    DefaultFont: StoredFont
+}
+
+let bundleFont font size spacing =
+    {
+        Font = font
+        Size = size
+        Spacing = spacing
+    }
+
+let buildFontStore defaultFont =
+    {
+        Fonts = Map.empty
+        DefaultFont = defaultFont
+    }
+
+let storeFont id font store =
+    let fonts = 
+        store.Fonts
+        |> Map.add id font
+    
+    { store with Fonts = fonts }
+
+let getFont id store =
+    store.Fonts
+    |> Map.tryFind id
+    |> Option.defaultValue store.DefaultFont
+
 let fromCBool cbool : bool =
     CBool.op_Implicit cbool
 
@@ -21,7 +57,7 @@ let rectangle position size=
 let color (color: Color) = 
     Raylib_cs.Color (color.R, color.G, color.B, color.A)
 
-let renderFlax renderCommand =
+let renderFlax storedFonts renderCommand =
     let box = renderCommand.BoundingBox
     let position = vector2 box.X box.Y
     let size = vector2 box.Width box.Height
@@ -33,18 +69,22 @@ let renderFlax renderCommand =
 
         Raylib.DrawRectangleRec (rectangle, color) 
     | Text data ->
-        let font = Raylib.GetFontDefault()
-        Raylib.DrawTextEx (font, data.Text, position,
-            10f, 1f, color data.TextColor)
+        let font = getFont data.FontId storedFonts
+        Raylib.DrawTextEx (font.Font, data.Text, position,
+            font.Size, font.Spacing, color data.TextColor)
 
 let runRayLib () =
     Raylib.InitWindow (1000, 400, "Hello World")
 
+    let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
+    let storedFonts = 
+        buildFontStore defaultFont
+        |> storeFont "default" defaultFont
+
     let ec = ElementContext (fun fontId s -> 
-        let font = Raylib.GetFontDefault()
-        let dim = Raylib.MeasureTextEx(font, s, 10f, 1f)
-        let x = if s = " " then dim.X + 2f else dim.X
-        fontDim x dim.Y
+        let font = getFont fontId storedFonts
+        let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
+        fontDim dim.X dim.Y
     )
 
     flax [
@@ -74,7 +114,7 @@ let runRayLib () =
         ]
         flaxText [
             attrs.fontColor Colors.White
-        ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
+        ] "Hello World! moremoremoretexttexttext\nextra text more text more text, more text, hello"
     }
     |> build ec
 
@@ -88,7 +128,7 @@ let runRayLib () =
         Raylib.ClearBackground (Color.White)
 
         commands 
-        |> List.iter renderFlax
+        |> List.iter (renderFlax storedFonts)
 
         Raylib.EndDrawing ()
     

@@ -35,7 +35,7 @@ let initFontState measureFont =
         Measure = measureFont
     }
 
-let measureWord state fontId text =
+let measureString state fontId text =
     let id = {
         FontId = fontId;
         Text = text;
@@ -105,22 +105,23 @@ let buildLines limit spaceDim wordDims =
 
 let measureFont state fontId (text: string) =
     
-    let words = 
-        text.Split(' ')
-        |> List.ofArray
+    measureString state fontId text
+    // let words = 
+    //     text.Split(' ')
+    //     |> List.ofArray
     
-    let state', spaceDim = measureWord state fontId " "
+    // let state', spaceDim = measureString state fontId " "
 
-    let (finalState, wordDims) = 
-        words
-        |> List.fold (fun (s, dims) word ->
-            let (s', dim) = measureWord s fontId word
-            (s', dim :: dims )
-        ) (state', [])
+    // let (finalState, wordDims) = 
+    //     words
+    //     |> List.fold (fun (s, dims) word ->
+    //         let (s', dim) = measureString s fontId word
+    //         (s', dim :: dims )
+    //     ) (state', [])
     
-    let textDim = 
-        wordDims
-        |> List.rev
-        |> buildLines None spaceDim
+    // let textDim = 
+    //     wordDims
+    //     |> List.rev
+    //     |> buildLines None spaceDim
     
-    finalState, textDim
+    // finalState, textDim
