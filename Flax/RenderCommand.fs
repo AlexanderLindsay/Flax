@@ -1,5 +1,6 @@
 module Flax.RenderCommands
 
+open Flax.Attributes
 open Flax.Element
 open Flax.ColorModule
 
@@ -34,35 +35,69 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
     | Container container ->
         let layout = container.Layout
         let padding = layout.Padding
-        let (x', y', renderChildren) =
-            tree
-            |> ElementTree.getChildElementIds element.ElementId
-            |> List.choose (fun id ->
-                ElementTree.getElement tree id
-            )
-            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
-            |> List.fold (fun (cx, cy, prev) child -> 
-                let (cx', cy', commands') = elementToRenderCommand (cx, cy) child tree
-                (cx' + child.Dimensions.Width + float32 layout.Gap, cy', [
-                    yield! prev
-                    yield! commands'
-                ])
-            ) (x + float32 padding.Left, y + float32 padding.Top, [])
-        let finalX = x
-        let finalY = y' + float32 padding.Bottom
-        finalX, finalY, [
-            {
-                RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
-                Id = element.ElementId
-                BoundingBox = {
-                    X = x
-                    Y = y
-                    Width = element.Dimensions.Width
-                    Height = element.Dimensions.Height
+        match layout.Direction with
+        | TopToBottom ->
+            let childX = x + float32 padding.Left
+            let (y', renderChildren) =
+                tree
+                |> ElementTree.getChildElementIds element.ElementId
+                |> List.choose (fun id ->
+                    ElementTree.getElement tree id
+                )
+                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+                |> List.fold (fun (cy, prev) child -> 
+                    let (_, cy', commands') = elementToRenderCommand (childX, cy) child tree
+                    (cy + child.Dimensions.Height + float32 layout.Gap, [
+                        yield! prev
+                        yield! commands'
+                    ])
+                ) (y + float32 padding.Top, [])
+            let finalX = childX + float32 padding.Right
+            let finalY = y
+            finalX, finalY, [
+                {
+                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
+                    Id = element.ElementId
+                    BoundingBox = {
+                        X = x
+                        Y = y
+                        Width = element.Dimensions.Width
+                        Height = element.Dimensions.Height
+                    }
                 }
-            }
-            yield! renderChildren
-        ]
+                yield! renderChildren
+            ]
+        | LeftToRight ->
+            let childY = y + float32 padding.Top
+            let (x', renderChildren) =
+                tree
+                |> ElementTree.getChildElementIds element.ElementId
+                |> List.choose (fun id ->
+                    ElementTree.getElement tree id
+                )
+                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+                |> List.fold (fun (cx, prev) child -> 
+                    let (cx', _, commands') = elementToRenderCommand (cx, childY) child tree
+                    (cx + child.Dimensions.Width + float32 layout.Gap, [
+                        yield! prev
+                        yield! commands'
+                    ])
+                ) (x + float32 padding.Left, [])
+            let finalX = x
+            let finalY = childY + float32 padding.Bottom
+            finalX, finalY, [
+                {
+                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
+                    Id = element.ElementId
+                    BoundingBox = {
+                        X = x
+                        Y = y
+                        Width = element.Dimensions.Width
+                        Height = element.Dimensions.Height
+                    }
+                }
+                yield! renderChildren
+            ]
     | TextElement txt ->
         x, y, [
             {

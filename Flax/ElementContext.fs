@@ -420,7 +420,7 @@ let wrapTextElements fontState tree =
                 |> updateElement elementId (fun t e ->
                     let width = element.Dimensions.Width
                     let (height, wrappedText) = wrapText fontState textElement.FontId textElement.Text width
-                    let textElement' = { textElement with Text = wrappedText }
+                    let textElement' = { textElement with Text = wrappedText; Height = height }
                     { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
                 )
     ) tree

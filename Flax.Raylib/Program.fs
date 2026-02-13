@@ -111,12 +111,43 @@ let runRayLib () =
         flax [ 
             attrs.backgroundColor Colors.Red; 
             attrs.layout [ 
+                Direction TopToBottom
+                Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
+                Gap 10us
                 size { 
                     Width (fixedSize 200f)
                     Height (fixedSize 350f)
                 }
             ];
-        ]
+        ] {
+            flax [ 
+                attrs.backgroundColor Colors.White; 
+                attrs.layout [ 
+                    size { 
+                        Width (fixedSize 50f)
+                        Height (fixedSize 50f)
+                    }
+                ];
+            ]
+            flax [ 
+                attrs.backgroundColor Colors.White; 
+                attrs.layout [ 
+                    size { 
+                        Width (fixedSize 50f)
+                        Height (fixedSize 50f)
+                    }
+                ];
+            ]
+            flax [ 
+                attrs.backgroundColor Colors.White; 
+                attrs.layout [ 
+                    size { 
+                        Width (fixedSize 50f)
+                        Height (fixedSize 50f)
+                    }
+                ];
+            ]
+        }
         flaxText [
             attrs.fontColor Colors.White
         ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
