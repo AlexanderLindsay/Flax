@@ -54,14 +54,22 @@ let element config id =
         ElementType = Container config
     }
 
-let text config text id=
+let text config text id width minWidth height =
     let txt = 
         { config with
             Text = text;
+            Width = width;
+            MinWidth = minWidth;
+            Height = height;
         }
     {
         ElementId = id;
-        Dimensions = emptyDimensions ();
+        Dimensions = {
+            Width = width;
+            MinWidth = minWidth;
+            Height = height;
+            MinHeight = height;
+        }
         ElementType = TextElement txt
     }
 

@@ -83,8 +83,18 @@ let getSizeAxisMax sizingAxis =
 
 let getLayout element =
     match element.ElementType with
-    | TextElement _ ->
-        emptyLayout
+    | TextElement te ->
+        {
+            Sizing = {
+                Width = fit te.MinWidth te.Width
+                Height = fit te.Height te.Height
+            }
+            Direction = LeftToRight
+            Padding = {
+                Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+            }
+            Gap = 0us
+        }
     | Container config ->
         config.Layout
 
@@ -396,6 +406,25 @@ let growAndShrinkYAxis tree =
     }
     growAndShrink axis tree
 
+let wrapTextElements fontState tree =
+    tree
+    |> breadthFirstSearch
+    |> Seq.fold (fun currentTree elementId ->
+        match getElement currentTree elementId with
+        | None -> currentTree
+        | Some element -> 
+            match element.ElementType with
+            | Container _ -> currentTree
+            | TextElement textElement ->
+                currentTree
+                |> updateElement elementId (fun t e ->
+                    let width = element.Dimensions.Width
+                    let (height, wrappedText) = wrapText fontState textElement.FontId textElement.Text width
+                    let textElement' = { textElement with Text = wrappedText }
+                    { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
+                )
+    ) tree
+
 //steps for finalization
 //* grow & shrink widths
 //* wrap text
@@ -406,7 +435,7 @@ let growAndShrinkYAxis tree =
 let finalize state =
     state.Tree
     |> growAndShrinkXAxis
-    //wrap text
+    |> wrapTextElements state.FontState
     //aspect ratios
     //text wrapping propagation of heights
     |> growAndShrinkYAxis
@@ -507,26 +536,18 @@ let constructElementId state configId =
 
 let addTextElement (config: TextElementConfig) text state =
     let id = constructElementId state config.Id
-    let txtElement = Element.text config text id
-
     let fontState, fontDim = measureFont state.FontState config.FontId text
+
+    let txtElement = Element.text config text id fontDim.Width fontDim.MinWidth fontDim.Height
+
     let state' = { state with FontState = fontState }
-    let element = 
-        { txtElement with 
-            Dimensions = {
-                Width = fontDim.Width
-                Height = fontDim.Height
-                MinWidth = fontDim.MinWidth
-                MinHeight = fontDim.MinHeight
-            }
-        }
 
     let parent, _ = pop state'.OpenElements
     match parent with
     | Some p ->
         let tree' =
             state'.Tree
-            |> addChildElement p.ElementId element
+            |> addChildElement p.ElementId txtElement
         { state' with
             Tree = tree';
             SequenceNumber = state.SequenceNumber + 1;

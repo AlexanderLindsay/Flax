@@ -106,7 +106,7 @@ let runRayLib () =
         ] {
             flaxText [
                 attrs.fontColor Colors.White
-            ] "Here is some text in a fixed sized box, lots of text, lots of text, lots of text"
+            ] "Here is some text in a fixed sized box! lots of text, lots of text, lots of text"
         }
         flax [ 
             attrs.backgroundColor Colors.Red; 
@@ -119,7 +119,7 @@ let runRayLib () =
         ]
         flaxText [
             attrs.fontColor Colors.White
-        ] "Hello World! moremoremoretexttexttext\nextra text more text more text, more text, hello"
+        ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
     }
     |> build ec
 

@@ -11,7 +11,6 @@ type FontDimensions = {
     Width: float32
     Height: float32
     MinWidth: float32
-    MinHeight: float32
 }
 
 type FontMeasurementCache = Map<SavedMeasurementId, FontDimensions>
@@ -26,7 +25,6 @@ let fontDim width height =
         Width = width;
         Height = height;
         MinWidth = width;
-        MinHeight = height;
     }
 
 let initFontState measureFont =
@@ -55,61 +53,17 @@ let measureString state fontId text =
         let state' = { state with Cache = cache' }
         (state', dimensions)
 
-let buildLines limit spaceDim wordDims =
-    match limit with
-    | None ->
-        let line = 
-            wordDims
-            |> List.fold (fun d dim ->
-                { d with 
-                    Width = dim.Width + d.Width
-                    Height = max dim.Height d.Height
-                }
-            ) (fontDim 0f 0f)
-        
-        let finalWidth = line.Width + (spaceDim.Width * float32 (wordDims.Length - 1))
-        { line with
-            Width = finalWidth
-            MinWidth = finalWidth
-            MinHeight = line.Height
-        }
-    | Some l ->
-        let (last, lines) =
-            wordDims
-            |> List.fold (fun (current, lines) dim ->
-                let space = if current.Width > 0f then spaceDim.Width else 0f
-                let lineWidth = current.Width + dim.Width + space
-                match lineWidth with
-                | lw when lw > l ->
-                    (dim, current::lines)
-                | _ ->
-                    let lineHeight = max dim.Height current.Height 
-                    let current' = 
-                        { current with 
-                            Width = lineWidth
-                            Height = lineHeight
-                        }
-                    (current', lines)
-            ) (fontDim 0f 0f, [])
-        (last::lines)
-        |> List.fold (fun final line ->
-            let w = max final.Width line.Width
-            let h = final.Height + line.Height
-            { final with
-                Width = w
-                MinWidth = w
-                Height = h
-                MinHeight = h
-            }
-        ) (fontDim 0f 0f)
+let splitTextIntoWords (text: string) =
+    text.Split(' ')
+    |> List.ofArray
 
-let measureFont state fontId (text: string) =
+let measureFont state fontId text =
     
     let state', maxDim = measureString state fontId text
 
     let final, minWidth =
-        text.Split(' ')
-        |> List.ofArray
+        text
+        |> splitTextIntoWords
         |> List.fold (fun (s, maxWidth) word -> 
             let (s', dim) = measureString s fontId word
             (s', max maxWidth dim.Width)
@@ -135,3 +89,24 @@ let measureFont state fontId (text: string) =
     //     |> buildLines None spaceDim
     
     // finalState, textDim
+
+let wrapText state fontId text width =
+    let lines, last =
+        text
+        |> splitTextIntoWords
+        |> List.fold (fun (lines, (current: string)) word ->
+            match current.Length with
+            | 0 -> (lines, word)
+            | _ ->
+                let combined = current + " " + word
+                let (_, size) = measureString state fontId combined
+                match size.Width with
+                | w when w <= width -> (lines, combined)
+                | _ -> (current :: lines, word)
+        ) ([], "")
+    let wrapped = 
+        last :: lines
+        |> List.rev
+        |> (fun l -> System.String.Join("\n", l))
+    let _, dim = measureString state fontId wrapped
+    dim.Height, wrapped

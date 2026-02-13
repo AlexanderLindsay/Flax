@@ -216,6 +216,9 @@ type TextElementConfig =
         FontId: string;
         Text: string;
         TextColor: Color;
+        Width: float32;
+        MinWidth: float32;
+        Height: float32;
     }
 
 let emptyTextConfig =
@@ -224,6 +227,9 @@ let emptyTextConfig =
         FontId = "default"
         Text = ""
         TextColor = Colors.Black
+        Width = 0f;
+        MinWidth = 0f;
+        Height = 0f;
     }
 
 type ContainerElementConfig =
