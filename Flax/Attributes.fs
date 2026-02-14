@@ -189,6 +189,7 @@ type Attributes
     | Custom
     | Clip of vertical: bool * horizontal: bool
     | Border of BorderProps list
+    | OnHover of Attributes list
 and ImageId = string
 
 type TextAttributes
@@ -237,6 +238,7 @@ type ContainerElementConfig =
         Id: string option;
         Layout: LayoutConfig;
         BackgroundColor: Color;
+        OnHover: ContainerElementConfig option
     } 
 
 let emptyContainerConfig = 
@@ -244,20 +246,39 @@ let emptyContainerConfig =
         Id = None;
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
+        OnHover = None
     }
 
+let handleAttributes config attribute =
+    match attribute with
+    | Attributes.Id idString ->
+        { config with ContainerElementConfig.Id = Some idString }
+    | Layout layout ->
+        { config with Layout = layout }
+    | BackgroundColor color ->
+        { config with BackgroundColor = color }
+    | _ -> config
+
 let buildContainerConfig attributes =
-    attributes
-    |> List.fold (fun ec attribute-> 
-        match attribute with
-        | Attributes.Id idString ->
-            { ec with ContainerElementConfig.Id = Some idString }
-        | Layout layout ->
-            { ec with Layout = layout }
-        | BackgroundColor color ->
-            { ec with BackgroundColor = color }
-        | _ -> ec
-    ) emptyContainerConfig
+    let oha, cec = 
+        attributes
+        |> List.fold (fun (onHoverAtts, ec) attribute-> 
+            match attribute with
+            | OnHover atts ->
+                onHoverAtts @ atts, ec
+            | _ -> onHoverAtts, handleAttributes ec attribute
+        ) ([], emptyContainerConfig)
+    
+    match oha.Length with
+    | 0 -> cec
+    | _ ->
+        let onHoverConfig = 
+            oha
+            |> List.fold (fun ec attribute ->
+                handleAttributes ec attribute
+            ) cec
+        
+        { cec with OnHover = Some onHoverConfig }
 
 let buildTextConfig attributes =
     attributes
@@ -283,6 +304,9 @@ module attrs =
     
     let backgroundColor color =
         BackgroundColor color
+    
+    let onHover atts =
+        OnHover atts
     
     let fontId fontId =
         FontId fontId

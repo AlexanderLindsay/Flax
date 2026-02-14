@@ -49,5 +49,7 @@ let flaxText attrs text =
         ec.TextElement config text
     )
 
-let build elementContext (node: Node) =
+let build (elementContext: ElementContext) (x,y) (node: Node) =
     node.Invoke elementContext
+
+    elementContext.Close (x,y)

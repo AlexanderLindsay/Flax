@@ -75,20 +75,7 @@ let renderFlax isDebug storedFonts renderCommand =
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
-let runRayLib () =
-    Raylib.InitWindow (1000, 400, "Hello World")
-
-    let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
-    let storedFonts = 
-        buildFontStore defaultFont
-        |> storeFont "default" defaultFont
-
-    let ec = ElementContext (fun fontId s -> 
-        let font = getFont fontId storedFonts
-        let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
-        fontDim dim.X dim.Y
-    )
-
+let buildFlax () =
     flax [
         attrs.backgroundColor Colors.Gray
         attrs.layout [ 
@@ -100,6 +87,7 @@ let runRayLib () =
             attrs.backgroundColor Colors.Blue; 
             attrs.layout [ 
                 Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
+                Gap 5us
                 size { 
                     Width (fixedSize 200f)
                     Height (fixedSize 200f)
@@ -133,6 +121,9 @@ let runRayLib () =
                         Height (fixedSize 50f)
                     }
                 ];
+                attrs.onHover [
+                    attrs.backgroundColor Colors.Pink
+                ]
             ]
             flax [ 
                 attrs.backgroundColor Colors.White; 
@@ -160,19 +151,39 @@ let runRayLib () =
             attrs.fontColor Colors.White
         ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
     }
-    |> build ec
 
-    let elements = ec.Close ()
-    let commands = 
-        elements
-        |> buildRenderCommands (0f,0f)
+let runRayLib () =
+    Raylib.InitWindow (1000, 400, "Hello World")
+
+    let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
+    let storedFonts = 
+        buildFontStore defaultFont
+        |> storeFont "default" defaultFont
+
+    let imp = Raylib.GetMousePosition()
+    let initialMouseState = {
+        Position = { X = imp.X; Y = imp.Y }
+    }
+
+    let ec = ElementContext ((fun fontId s -> 
+        let font = getFont fontId storedFonts
+        let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
+        fontDim dim.X dim.Y
+    ), initialMouseState)
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
         Raylib.BeginDrawing ()
         Raylib.ClearBackground (Color.White)
+    
+        let mp = Raylib.GetMousePosition()
+        let mouseState = {
+            Position = { X = mp.X; Y = mp.Y }
+        }
+        ec.SetMouseState mouseState
 
-        commands 
-        |> List.iter (renderFlax true storedFonts)
+        buildFlax ()
+        |> build ec (0f, 0f)
+        |> List.iter (renderFlax false storedFonts)
 
         Raylib.EndDrawing ()
     

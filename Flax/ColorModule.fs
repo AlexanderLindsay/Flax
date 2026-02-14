@@ -19,3 +19,4 @@ module Colors =
     let Red = color 230 41 55 255
     let Blue = color 0 121 241 255
     let White = color 255 255 255 255
+    let Pink = color 245 40 145 255
