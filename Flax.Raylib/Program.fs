@@ -57,7 +57,7 @@ let rectangle position size=
 let color (color: Color) = 
     Raylib_cs.Color (color.R, color.G, color.B, color.A)
 
-let renderFlax storedFonts renderCommand =
+let renderFlax isDebug storedFonts renderCommand =
     let box = renderCommand.BoundingBox
     let position = vector2 box.X box.Y
     let size = vector2 box.Width box.Height
@@ -72,6 +72,8 @@ let renderFlax storedFonts renderCommand =
         let font = getFont data.FontId storedFonts
         Raylib.DrawTextEx (font.Font, data.Text, position,
             font.Size, font.Spacing, color data.TextColor)
+    
+    if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
 let runRayLib () =
     Raylib.InitWindow (1000, 400, "Hello World")
@@ -88,7 +90,7 @@ let runRayLib () =
     )
 
     flax [
-        attrs.backgroundColor Colors.Black
+        attrs.backgroundColor Colors.Gray
         attrs.layout [ 
                 Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
                 Gap 10us
@@ -107,6 +109,9 @@ let runRayLib () =
             flaxText [
                 attrs.fontColor Colors.White
             ] "Here is some text in a fixed sized box! lots of text, lots of text, lots of text"
+            flaxText [
+                attrs.fontColor Colors.White
+            ] "more text more text, here is a bunch more text"
         }
         flax [ 
             attrs.backgroundColor Colors.Red; 
@@ -147,6 +152,9 @@ let runRayLib () =
                     }
                 ];
             ]
+            flaxText [
+                attrs.fontColor Colors.White
+            ] "some text"
         }
         flaxText [
             attrs.fontColor Colors.White
@@ -164,7 +172,7 @@ let runRayLib () =
         Raylib.ClearBackground (Color.White)
 
         commands 
-        |> List.iter (renderFlax storedFonts)
+        |> List.iter (renderFlax true storedFonts)
 
         Raylib.EndDrawing ()
     
