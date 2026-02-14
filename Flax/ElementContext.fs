@@ -406,24 +406,33 @@ let growAndShrinkYAxis tree =
     }
     growAndShrink axis tree
 
-let wrapTextElements fontState tree =
-    tree
-    |> breadthFirstSearch
-    |> Seq.fold (fun currentTree elementId ->
-        match getElement currentTree elementId with
-        | None -> currentTree
-        | Some element -> 
-            match element.ElementType with
-            | Container _ -> currentTree
-            | TextElement textElement ->
-                currentTree
-                |> updateElement elementId (fun t e ->
+let wrapTextElements state =
+    let (fontState, tree) = 
+        state.Tree
+        |> breadthFirstSearch
+        |> Seq.fold (fun (fs, currentTree) elementId ->
+            match getElement currentTree elementId with
+            | None -> fs, currentTree
+            | Some element -> 
+                match element.ElementType with
+                | Container _ -> fs, currentTree
+                | TextElement textElement ->
                     let width = element.Dimensions.Width
-                    let (height, wrappedText) = wrapText fontState textElement.FontId textElement.Text width
+                    let (fs', height, wrappedText) = wrapText fs textElement.FontId textElement.Text width
                     let textElement' = { textElement with Text = wrappedText; Height = height }
-                    { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
-                )
-    ) tree
+                    let t = 
+                        currentTree
+                        |> updateElement elementId (fun t e ->
+                            { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
+                        )
+                    fs', t
+        ) (state.FontState, state.Tree)
+    
+    { state with Tree = tree; FontState = fontState }
+
+let updateTree updater state =
+    let tree = updater state.Tree
+    { state with Tree = tree }
 
 //steps for finalization
 //* grow & shrink widths
@@ -433,12 +442,12 @@ let wrapTextElements fontState tree =
 //* draw commands
 
 let finalize state =
-    state.Tree
-    |> growAndShrinkXAxis
-    |> wrapTextElements state.FontState
+    state
+    |> updateTree growAndShrinkXAxis
+    |> wrapTextElements
     //aspect ratios
     //text wrapping propagation of heights
-    |> growAndShrinkYAxis
+    |> updateTree growAndShrinkYAxis
     //aspect rations again
     //zindex sorting
     //positions
@@ -584,15 +593,15 @@ type ElementContext (measureFont) =
             state
             |> addTextElement config text
         | GetElements channel ->
-            let mutable finalState = state
-            while finalState.OpenElements.Length > 0 do
-                finalState <- closeOpenElement finalState
-            let tree = 
-                finalState
+            let mutable updatableState = state
+            while updatableState.OpenElements.Length > 0 do
+                updatableState <- closeOpenElement updatableState
+            let finalState = 
+                updatableState
                 |> finalize
-            channel.Reply tree
+            channel.Reply finalState.Tree
 
-            state
+            finalState
 
     let agent = MailboxProcessor.Start(fun inbox ->
 

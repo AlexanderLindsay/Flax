@@ -70,43 +70,24 @@ let measureFont state fontId text =
         ) (state', 0f)
 
     state', { maxDim with MinWidth = minWidth }
-    // let words = 
-    //     text.Split(' ')
-    //     |> List.ofArray
-    
-    // let state', spaceDim = measureString state fontId " "
-
-    // let (finalState, wordDims) = 
-    //     words
-    //     |> List.fold (fun (s, dims) word ->
-    //         let (s', dim) = measureString s fontId word
-    //         (s', dim :: dims )
-    //     ) (state', [])
-    
-    // let textDim = 
-    //     wordDims
-    //     |> List.rev
-    //     |> buildLines None spaceDim
-    
-    // finalState, textDim
 
 let wrapText state fontId text width =
-    let lines, last =
+    let state' ,lines, last =
         text
         |> splitTextIntoWords
-        |> List.fold (fun (lines, (current: string)) word ->
+        |> List.fold (fun (st, lines, (current: string)) word ->
             match current.Length with
-            | 0 -> (lines, word)
+            | 0 -> (st, lines, word)
             | _ ->
                 let combined = current + " " + word
-                let (_, size) = measureString state fontId combined
+                let (st', size) = measureString st fontId combined
                 match size.Width with
-                | w when w <= width -> (lines, combined)
-                | _ -> (current :: lines, word)
-        ) ([], "")
+                | w when w <= width -> (st', lines, combined)
+                | _ -> (st', current :: lines, word)
+        ) (state, [], "")
     let wrapped = 
         last :: lines
         |> List.rev
         |> (fun l -> System.String.Join("\n", l))
-    let _, dim = measureString state fontId wrapped
-    dim.Height, wrapped
+    let final, dim = measureString state' fontId wrapped
+    final, dim.Height, wrapped
