@@ -22,6 +22,7 @@ type ElementContextState = {
     PreviousLayout: RenderCommand list;
 } and MouseState = {
     Position: Position;
+    LeftClicked: bool;
 } and Position = {
     X: float32;
     Y: float32;
@@ -609,6 +610,13 @@ type ElementContext (measureFont, mouseState) =
         match msg with
         | OpenElement elementConfig ->
             let id = constructElementId state elementConfig.Id
+
+            if state.MouseState.LeftClicked then
+                match elementConfig.OnClick with
+                | None -> ()
+                | Some handler ->
+                    let isOver = checkIfHover state id
+                    if isOver then handler()
 
             let config =
                 match elementConfig.OnHover with

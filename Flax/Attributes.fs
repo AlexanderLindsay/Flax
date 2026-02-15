@@ -190,6 +190,7 @@ type Attributes
     | Clip of vertical: bool * horizontal: bool
     | Border of BorderProps list
     | OnHover of Attributes list
+    | OnClick of (unit -> unit)
 and ImageId = string
 
 type TextAttributes
@@ -239,6 +240,7 @@ type ContainerElementConfig =
         Layout: LayoutConfig;
         BackgroundColor: Color;
         OnHover: ContainerElementConfig option
+        OnClick: (unit -> unit) option
     } 
 
 let emptyContainerConfig = 
@@ -247,6 +249,7 @@ let emptyContainerConfig =
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
         OnHover = None
+        OnClick = None
     }
 
 let handleAttributes config attribute =
@@ -260,6 +263,8 @@ let handleAttributes config attribute =
         { config with Layout = layout }
     | BackgroundColor color ->
         { config with BackgroundColor = color }
+    | OnClick handler ->
+        { config with OnClick = Some handler }
     | _ -> config
 
 let buildContainerConfig attributes =
@@ -308,6 +313,9 @@ module attrs =
     
     let onHover atts =
         OnHover atts
+    
+    let onClick clickHandler =
+        OnClick clickHandler
     
     let fontId fontId =
         FontId fontId
