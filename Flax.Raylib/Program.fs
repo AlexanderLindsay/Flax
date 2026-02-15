@@ -112,6 +112,11 @@ let buildFlax () =
                     Height (fixedSize 350f)
                 }
             ];
+            attrs.onHover [
+                attrs.layout [ 
+                    Padding { Left = 20us; Top = 20us; Right = 20us; Bottom = 20us}
+                ];
+            ]
         ] {
             flax [ 
                 attrs.backgroundColor Colors.White; 
@@ -123,6 +128,12 @@ let buildFlax () =
                 ];
                 attrs.onHover [
                     attrs.backgroundColor Colors.Pink
+                    attrs.layout [
+                        size { 
+                            Width (fixedSize 75f)
+                            Height (fixedSize 75f)
+                        }
+                    ]
                 ]
             ]
             flax [ 

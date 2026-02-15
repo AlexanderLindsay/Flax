@@ -152,7 +152,7 @@ let emptyLayout =
         Gap = 0us
     }
 
-let buildLayoutConfig layoutProps =
+let buildLayoutConfig layout layoutProps =
     layoutProps
     |> List.fold (fun l prop-> 
         match prop with
@@ -165,7 +165,7 @@ let buildLayoutConfig layoutProps =
         | Gap gap -> 
             { l with Gap = gap }
         | _ -> l
-    ) emptyLayout 
+    ) layout 
 
 type BorderProps
     = Color of Color
@@ -181,7 +181,7 @@ and BorderWidth =
 
 type Attributes 
     = Id of string
-    | Layout of LayoutConfig
+    | Layout of LayoutProps list
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
     | Image of ImageId * Vector2
@@ -253,7 +253,10 @@ let handleAttributes config attribute =
     match attribute with
     | Attributes.Id idString ->
         { config with ContainerElementConfig.Id = Some idString }
-    | Layout layout ->
+    | Layout props ->
+        let layout =
+            props
+            |> buildLayoutConfig config.Layout
         { config with Layout = layout }
     | BackgroundColor color ->
         { config with BackgroundColor = color }
@@ -298,9 +301,7 @@ module attrs =
         Attributes.Id str
     
     let layout layoutConfigs =
-        layoutConfigs
-        |> buildLayoutConfig
-        |> Layout
+        Layout layoutConfigs
     
     let backgroundColor color =
         BackgroundColor color
