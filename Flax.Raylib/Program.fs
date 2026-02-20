@@ -75,7 +75,7 @@ let renderFlax isDebug storedFonts renderCommand =
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
-let buildFlax squareColor (changeColor: unit -> unit) =
+let buildFlax squareColor (changeColor: PointerState -> unit) =
     let sq =
         match squareColor with
         | "white" -> Colors.White
@@ -118,7 +118,7 @@ let buildFlax squareColor (changeColor: unit -> unit) =
                     Height (fixedSize 350f)
                 }
             ];
-            attrs.onHover [
+            attrs.onHoverStyles [
                 attrs.layout [ 
                     Padding { Left = 20us; Top = 20us; Right = 20us; Bottom = 20us}
                 ];
@@ -132,7 +132,7 @@ let buildFlax squareColor (changeColor: unit -> unit) =
                         Height (fixedSize 50f)
                     }
                 ];
-                attrs.onHover [
+                attrs.onHoverStyles [
                     attrs.backgroundColor Colors.Pink;
                     attrs.layout [
                         size { 
@@ -150,7 +150,7 @@ let buildFlax squareColor (changeColor: unit -> unit) =
                         Height (fixedSize 50f)
                     }
                 ];
-                attrs.onClick changeColor;
+                attrs.onHover changeColor;
             ]
             flax [ 
                 attrs.backgroundColor Colors.White; 
@@ -170,6 +170,47 @@ let buildFlax squareColor (changeColor: unit -> unit) =
         ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
     }
 
+let buildButtonState current previous =
+    match previous with
+    | None ->
+        if current then PressedThisFrame else Released
+    | Some p ->
+        match (current, p) with
+        | (true, PressedThisFrame) -> Pressed
+        | (true, Pressed) -> Pressed
+        | (true, Released) -> PressedThisFrame
+        | (true, ReleasedThisFrame) -> PressedThisFrame
+        | (false, Pressed) -> ReleasedThisFrame
+        | (false, PressedThisFrame) -> ReleasedThisFrame
+        | (false, ReleasedThisFrame) -> Released
+        | (false, Released) -> Released
+
+let buildPointerState previous =
+    let posVec = Raylib.GetMousePosition()
+    let position = { X = posVec.X; Y = posVec.Y }
+
+    let isLeftDown = 
+        Raylib.IsMouseButtonDown(Raylib_cs.MouseButton.Left)
+        |> fromCBool
+    let isRightDown = 
+        Raylib.IsMouseButtonDown(Raylib_cs.MouseButton.Right)
+        |> fromCBool
+
+    let leftState =
+        previous
+        |> Option.map (fun p -> p.LeftButtonState)
+        |> buildButtonState isLeftDown
+    let rightState =
+        previous
+        |> Option.map (fun p -> p.RightButtonState)
+        |> buildButtonState isRightDown 
+    
+    {
+        Position = position;
+        LeftButtonState = leftState;
+        RightButtonState = rightState;
+    }
+
 let runRayLib () =
     Raylib.InitWindow (1000, 400, "Hello World")
 
@@ -178,42 +219,32 @@ let runRayLib () =
         buildFontStore defaultFont
         |> storeFont "default" defaultFont
 
-    let imp = Raylib.GetMousePosition()
-    let initialMouseState = {
-        Position = { X = imp.X; Y = imp.Y }
-        LeftClicked = false;
-    }
+    let mutable currentPointerState = buildPointerState None
 
     let ec = ElementContext ((fun fontId s -> 
         let font = getFont fontId storedFonts
         let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
         fontDim dim.X dim.Y
-    ), initialMouseState)
+    ), currentPointerState)
 
     let mutable squareColor = "white"
-    let mutable priorLeftMouseButtonState = false
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
         Raylib.BeginDrawing ()
         Raylib.ClearBackground (Color.White)
     
-        let mp = Raylib.GetMousePosition()
-        let leftMouseButtonState = 
-            Raylib.IsMouseButtonPressed(Raylib_cs.MouseButton.Left)
-            |> fromCBool
-        let isLeftClicked = leftMouseButtonState && not priorLeftMouseButtonState
-        priorLeftMouseButtonState <- leftMouseButtonState
-        let mouseState = {
-            Position = { X = mp.X; Y = mp.Y }
-            LeftClicked = isLeftClicked
-        }
-        ec.SetMouseState mouseState
+        currentPointerState <- buildPointerState (Some currentPointerState)
 
-        buildFlax squareColor (fun () ->
-            match squareColor with
-            | "white" -> squareColor <- "blue"
-            | "blue" -> squareColor <- "white"
-            | _ -> squareColor <- "white"
+        ec.SetPointerState currentPointerState
+
+        buildFlax squareColor (fun ps ->
+            match ps.LeftButtonState with
+            | PressedThisFrame ->
+                match squareColor with
+                | "white" -> squareColor <- "blue"
+                | "blue" -> squareColor <- "white"
+                | _ -> squareColor <- "white"
+            | _ -> ()
         )
         |> build ec (0f, 0f)
         |> List.iter (renderFlax false storedFonts)

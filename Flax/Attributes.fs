@@ -179,6 +179,22 @@ and BorderWidth =
         Between: uint16
     }
 
+type PointerState =
+    {
+        Position: Position;
+        LeftButtonState: PointerButtonState;
+        RightButtonState: PointerButtonState;
+    }
+and PointerButtonState
+    = PressedThisFrame
+    | Pressed
+    | ReleasedThisFrame
+    | Released
+and Position = {
+        X: float32;
+        Y: float32;
+    }
+
 type Attributes 
     = Id of string
     | Layout of LayoutProps list
@@ -189,8 +205,8 @@ type Attributes
     | Custom
     | Clip of vertical: bool * horizontal: bool
     | Border of BorderProps list
-    | OnHover of Attributes list
-    | OnClick of (unit -> unit)
+    | OnHoverStyles of Attributes list
+    | OnHover of (PointerState -> unit)
 and ImageId = string
 
 type TextAttributes
@@ -239,8 +255,8 @@ type ContainerElementConfig =
         Id: string option;
         Layout: LayoutConfig;
         BackgroundColor: Color;
-        OnHover: ContainerElementConfig option
-        OnClick: (unit -> unit) option
+        OnHoverStyles: ContainerElementConfig option
+        OnHover: (PointerState -> unit) option
     } 
 
 let emptyContainerConfig = 
@@ -248,8 +264,8 @@ let emptyContainerConfig =
         Id = None;
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
+        OnHoverStyles = None
         OnHover = None
-        OnClick = None
     }
 
 let handleAttributes config attribute =
@@ -263,8 +279,8 @@ let handleAttributes config attribute =
         { config with Layout = layout }
     | BackgroundColor color ->
         { config with BackgroundColor = color }
-    | OnClick handler ->
-        { config with OnClick = Some handler }
+    | OnHover handler ->
+        { config with OnHover = Some handler }
     | _ -> config
 
 let buildContainerConfig attributes =
@@ -272,7 +288,7 @@ let buildContainerConfig attributes =
         attributes
         |> List.fold (fun (onHoverAtts, ec) attribute-> 
             match attribute with
-            | OnHover atts ->
+            | OnHoverStyles atts ->
                 onHoverAtts @ atts, ec
             | _ -> onHoverAtts, handleAttributes ec attribute
         ) ([], emptyContainerConfig)
@@ -286,7 +302,7 @@ let buildContainerConfig attributes =
                 handleAttributes ec attribute
             ) cec
         
-        { cec with OnHover = Some onHoverConfig }
+        { cec with OnHoverStyles = Some onHoverConfig }
 
 let buildTextConfig attributes =
     attributes
@@ -311,11 +327,11 @@ module attrs =
     let backgroundColor color =
         BackgroundColor color
     
-    let onHover atts =
-        OnHover atts
+    let onHoverStyles atts =
+        OnHoverStyles atts
     
-    let onClick clickHandler =
-        OnClick clickHandler
+    let onHover hoverHandler =
+        OnHover hoverHandler
     
     let fontId fontId =
         FontId fontId

@@ -18,17 +18,11 @@ type ElementContextState = {
     Tree: ElementTree.ElementTree;
     OpenElements: Element list;
     FontState: FontState;
-    MouseState: MouseState;
+    PointerState: PointerState;
     PreviousLayout: RenderCommand list;
-} and MouseState = {
-    Position: Position;
-    LeftClicked: bool;
-} and Position = {
-    X: float32;
-    Y: float32;
 }
 
-let checkInBox (box: BoundingBox) position =
+let checkInBox (box: BoundingBox) (position: Position) =
     let x = box.X <= position.X && (box.X + box.Width) >= position.X
     let y = box.Y <= position.Y && (box.Y + box.Height) >= position.Y
     x && y
@@ -46,7 +40,7 @@ let peek =
 type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
-    | SetMouseState of MouseState
+    | SetPointerState of PointerState
     | AddTextElement of TextElementConfig * string
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
 
@@ -582,7 +576,7 @@ let checkIfHover state id =
     state.PreviousLayout
     |> List.tryFind (fun c -> c.Id = id)
     |> Option.map (fun rc ->
-        checkInBox rc.BoundingBox state.MouseState.Position
+        checkInBox rc.BoundingBox state.PointerState.Position
     )
     |> Option.defaultValue false
 
@@ -591,9 +585,9 @@ let createRoot () =
     let root = element emptyContainerConfig rootId
     root
 
-type ElementContext (measureFont, mouseState) =
+type ElementContext (measureFont, pointerState) =
 
-    static let initElementContext measureFont mouseState =
+    static let initElementContext measureFont pointerState =
         let rootId = createId 0 <| Some "root"
         let root = element emptyContainerConfig rootId
 
@@ -602,7 +596,7 @@ type ElementContext (measureFont, mouseState) =
             OpenElements = [root]
             SequenceNumber = 1
             FontState = initFontState measureFont
-            MouseState = mouseState
+            PointerState = pointerState
             PreviousLayout = []
         }
 
@@ -611,22 +605,19 @@ type ElementContext (measureFont, mouseState) =
         | OpenElement elementConfig ->
             let id = constructElementId state elementConfig.Id
 
-            if state.MouseState.LeftClicked then
-                match elementConfig.OnClick with
-                | None -> ()
-                | Some handler ->
-                    let isOver = checkIfHover state id
-                    if isOver then handler()
+            let isHover = checkIfHover state id
+            let config = 
+                match isHover with
+                | true ->
+                    match elementConfig.OnHover with
+                    | Some handler ->
+                        handler state.PointerState
+                    | None -> ()
 
-            let config =
-                match elementConfig.OnHover with
-                | Some hoverConfig ->
-                    let isHover = checkIfHover state id
-                    match isHover with
-                    | false -> elementConfig
-                    | true -> 
-                        hoverConfig
-                | None -> elementConfig
+                    elementConfig.OnHoverStyles
+                    |> Option.defaultValue elementConfig
+                | false ->
+                    elementConfig
 
             let element = Element.element config id
 
@@ -636,8 +627,8 @@ type ElementContext (measureFont, mouseState) =
             }
         | CloseElement ->
             closeOpenElement state
-        | SetMouseState ms ->
-            { state with MouseState = ms }
+        | SetPointerState ps ->
+            { state with PointerState = ps }
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
@@ -659,7 +650,7 @@ type ElementContext (measureFont, mouseState) =
                 OpenElements = [root]
                 SequenceNumber = 1
                 FontState = finalState.FontState
-                MouseState = finalState.MouseState
+                PointerState = finalState.PointerState
                 PreviousLayout = layout
             }
 
@@ -673,7 +664,7 @@ type ElementContext (measureFont, mouseState) =
             return! messageLoop state'
         }
 
-        initElementContext measureFont mouseState
+        initElementContext measureFont pointerState
         |> messageLoop 
     )
 
@@ -683,8 +674,8 @@ type ElementContext (measureFont, mouseState) =
     member _.CloseElement () =
         agent.Post CloseElement
     
-    member _.SetMouseState mouseState =
-        agent.Post <| SetMouseState mouseState
+    member _.SetPointerState pointerState =
+        agent.Post <| SetPointerState pointerState
     
     member _.TextElement textConfig text =
         agent.Post <| AddTextElement (textConfig, text)
