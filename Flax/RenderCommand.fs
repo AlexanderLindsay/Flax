@@ -22,12 +22,43 @@ and RenderCommandType
 and RectangleData =
     {
         BackgroundColor: Color
+        Borders: BorderData
+    }
+and BorderData =
+    {
+        Left: BorderSide option;
+        Right: BorderSide option;
+        Top: BorderSide option;
+        Bottom: BorderSide option;
+    }
+and BorderSide =
+    {
+        Color: Color;
+        Width: float32;
     }
 and TextData =
     {
         Text: string
         FontId: string
         TextColor: Color
+    }
+
+let getBorderSide (side: ContainerBorderSide) =
+    {
+        Width = float32 side.Width;
+        Color = side.Color;
+    }
+
+let getBorderData (borders: ContainerBorders) = 
+    {
+        Left = borders.Left
+            |> Option.map getBorderSide
+        Right = borders.Right
+            |> Option.map getBorderSide
+        Top = borders.Top
+            |> Option.map getBorderSide
+        Bottom = borders.Bottom
+            |> Option.map getBorderSide
     }
 
 let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree =
@@ -56,7 +87,7 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
             let finalY = y
             finalX, finalY, [
                 {
-                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
+                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
                     Id = element.ElementId
                     BoundingBox = {
                         X = x
@@ -87,7 +118,7 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
             let finalY = childY + float32 padding.Bottom
             finalX, finalY, [
                 {
-                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor }
+                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
                     Id = element.ElementId
                     BoundingBox = {
                         X = x

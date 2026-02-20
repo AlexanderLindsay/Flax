@@ -57,6 +57,43 @@ let rectangle position size=
 let color (color: Color) = 
     Raylib_cs.Color (color.R, color.G, color.B, color.A)
 
+let drawBorder startPos endPos (borderSide: BorderSide option) =
+    borderSide
+    |> Option.iter (fun side ->
+        Raylib.DrawLineEx(startPos, endPos, side.Width, color side.Color)
+    )
+
+let drawBorders box border =
+    let leftWidth = 
+        border.Left
+        |> Option.map (fun l -> l.Width / 2f)
+        |> Option.defaultValue 0f
+
+    let topWidth = 
+        border.Top
+        |> Option.map (fun l -> l.Width / 2f)
+        |> Option.defaultValue 0f
+
+    let rightWidth = 
+        border.Right
+        |> Option.map (fun l -> l.Width / 2f)
+        |> Option.defaultValue 0f
+
+    let bottomWidth = 
+        border.Bottom
+        |> Option.map (fun l -> l.Width / 2f)
+        |> Option.defaultValue 0f
+
+    let topLeft = vector2 (box.X - leftWidth) (box.Y - topWidth)
+    let topRight = vector2 (box.X + box.Width + rightWidth) (box.Y - topWidth)
+    let bottomLeft = vector2 (box.X - leftWidth) (box.Y + box.Height + bottomWidth)
+    let bottomRight = vector2 (box.X + box.Width + rightWidth) (box.Y + box.Height + bottomWidth)
+
+    drawBorder topLeft bottomLeft border.Left
+    drawBorder topRight bottomRight border.Right
+    drawBorder topLeft topRight border.Top
+    drawBorder bottomLeft bottomRight border.Bottom
+
 let renderFlax isDebug storedFonts renderCommand =
     let box = renderCommand.BoundingBox
     let position = vector2 box.X box.Y
@@ -68,6 +105,7 @@ let renderFlax isDebug storedFonts renderCommand =
         let color = color data.BackgroundColor
 
         Raylib.DrawRectangleRec (rectangle, color) 
+        drawBorders box data.Borders
     | Text data ->
         let font = getFont data.FontId storedFonts
         Raylib.DrawTextEx (font.Font, data.Text, position,
@@ -160,6 +198,12 @@ let buildFlax squareColor (changeColor: PointerState -> unit) =
                         Height (fixedSize 50f)
                     }
                 ];
+                attrs.borders [
+                    attrs.borderLeft 1us Colors.Black;
+                    attrs.borderRight 2us Colors.Black;
+                    attrs.borderTop 3us Colors.Black;
+                    attrs.borderBottom 4us Colors.Black;
+                ]
             ]
             flaxText [
                 attrs.fontColor Colors.White
