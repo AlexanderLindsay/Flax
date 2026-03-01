@@ -20,3 +20,6 @@ module Colors =
     let Blue = color 0 121 241 255
     let White = color 255 255 255 255
     let Pink = color 245 40 145 255
+
+    let Custom r g b a =
+        color r g b a

@@ -6,18 +6,16 @@ open FontMeasurement
 
 let floatMax = System.Single.MaxValue
 
-type FloatingConfigProps 
+type FloatingAttributes 
     = Offset of Vector2
     | Expand of Vector2
     | ParentId of string
     | ZIndex of int16
-    | AttachPoints of AttachPoint list
+    | AttachPointTarget of AttachPoint
+    | AttachPointElement of AttachPoint
     | CaptureMode of PointerCaptureMode
     | AttachTo of AttachTo
-and AttachPoint 
-    = AttachPointElement of AttachPointLoc
-    | AttachPointParent of AttachPointLoc
-and AttachPointLoc
+and AttachPoint
     = LeftTop
     | LeftCenter
     | LeftBottom
@@ -31,8 +29,7 @@ and PointerCaptureMode
     = Capture
     | Passthrough
 and AttachTo
-    = NoAttachment
-    | Parent
+    = Parent
     | ElementWithId
     | Root
 
@@ -178,7 +175,7 @@ and BorderSide
 
 type PointerState =
     {
-        Position: Position;
+        Position: Vector2;
         LeftButtonState: PointerButtonState;
         RightButtonState: PointerButtonState;
     }
@@ -187,10 +184,6 @@ and PointerButtonState
     | Pressed
     | ReleasedThisFrame
     | Released
-and Position = {
-        X: float32;
-        Y: float32;
-    }
 
 type Attributes 
     = Id of string
@@ -198,7 +191,7 @@ type Attributes
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
     | Image of ImageId * Vector2
-    | Floating of FloatingConfigProps list
+    | Floating of FloatingAttributes list
     | Custom
     | Clip of vertical: bool * horizontal: bool
     | Border of BorderProps list
@@ -247,12 +240,37 @@ let emptyTextConfig =
         Height = 0f;
     }
 
+type FloatingConfig =
+    {
+        Offset: Vector2;
+        Expand: Vector2
+        ParentId: string
+        ZIndex: int16
+        AttachPointTarget: AttachPoint
+        AttachPointElement: AttachPoint
+        AttachTo: AttachTo
+        CaptureMode: PointerCaptureMode
+    }
+
+let emptyFloatingConfig =
+    {
+        Offset = Vector2(0f,0f);
+        Expand = Vector2(0f,0f);
+        ParentId = "";
+        ZIndex = 0s;
+        AttachPointTarget = LeftTop;
+        AttachPointElement = LeftTop;
+        AttachTo = Root
+        CaptureMode = Passthrough
+    }
+
 type ContainerElementConfig =
     {
         Id: string option;
         Layout: LayoutConfig;
         BackgroundColor: Color;
         Borders: ContainerBorders;
+        Floating: FloatingConfig option;
         OnHoverStyles: ContainerElementConfig option
         OnHover: (PointerState -> unit) option
     } 
@@ -283,6 +301,7 @@ let emptyContainerConfig =
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
         Borders = emptyBorders
+        Floating = None
         OnHoverStyles = None
         OnHover = None
     }
@@ -314,6 +333,28 @@ let handleBorderProps (props: BorderProps list) =
             { b with Bottom = handleBorderSide b.Bottom side }
     ) emptyBorders
 
+let handleFloatingAttributes attributes =
+    attributes
+    |> List.fold (fun config attribute ->
+        match attribute with
+        | ParentId parentId ->
+            { config with ParentId = parentId }
+        | Offset offset ->
+            { config with Offset = offset }
+        | Expand expand ->
+            { config with Expand = expand }
+        | ZIndex zindex ->
+            { config with ZIndex = zindex }
+        | AttachPointTarget target ->
+            { config with AttachPointTarget = target }
+        | AttachPointElement element ->
+            { config with AttachPointElement = element }
+        | AttachTo attachTo ->
+            { config with AttachTo = attachTo }
+        | CaptureMode mode ->
+            { config with CaptureMode = mode }
+    ) emptyFloatingConfig
+
 let handleAttributes config attribute =
     match attribute with
     | Attributes.Id idString ->
@@ -329,6 +370,8 @@ let handleAttributes config attribute =
         { config with Borders = handleBorderProps borderProps }
     | OnHover handler ->
         { config with OnHover = Some handler }
+    | Floating floatingAtts ->
+        { config with Floating = Some <| handleFloatingAttributes floatingAtts }
     | _ -> config
 
 let buildContainerConfig attributes =
@@ -371,6 +414,9 @@ module attrs =
     
     let layout layoutConfigs =
         Layout layoutConfigs
+    
+    let floating atts =
+        Floating atts
     
     let backgroundColor color =
         BackgroundColor color

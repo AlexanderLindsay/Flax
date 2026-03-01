@@ -3,6 +3,7 @@ module Flax.RenderCommands
 open Flax.Attributes
 open Flax.Element
 open Flax.ColorModule
+open ElementTreeModule
 
 type RenderCommand =
     {
@@ -61,74 +62,80 @@ let getBorderData (borders: ContainerBorders) =
             |> Option.map getBorderSide
     }
 
-let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree =
+let renderContainer renderChild (x,y) container element tree =
+    let layout = container.Layout
+    let padding = layout.Padding
+    match layout.Direction with
+    | TopToBottom ->
+        let childX = x + float32 padding.Left
+        let (y', renderChildren) =
+            tree
+            |> getChildElementIds element.ElementId
+            |> List.choose (fun id ->
+                getElement tree id
+            )
+            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+            |> List.fold (fun (cy, prev) child -> 
+                let (_, cy', commands') = renderChild (childX, cy) child tree false
+                (cy + child.Dimensions.Height + float32 layout.Gap, [
+                    yield! prev
+                    yield! commands'
+                ])
+            ) (y + float32 padding.Top, [])
+        let finalX = childX + float32 padding.Right
+        let finalY = y
+        finalX, finalY, [
+            {
+                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
+                Id = element.ElementId
+                BoundingBox = {
+                    X = x
+                    Y = y
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
+                }
+            }
+            yield! renderChildren
+        ]
+    | LeftToRight ->
+        let childY = y + float32 padding.Top
+        let (x', renderChildren) =
+            tree
+            |> getChildElementIds element.ElementId
+            |> List.choose (fun id ->
+                getElement tree id
+            )
+            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+            |> List.fold (fun (cx, prev) child -> 
+                let (cx', _, commands') = renderChild (cx, childY) child tree false
+                (cx + child.Dimensions.Width + float32 layout.Gap, [
+                    yield! prev
+                    yield! commands'
+                ])
+            ) (x + float32 padding.Left, [])
+        let finalX = x
+        let finalY = childY + float32 padding.Bottom
+        finalX, finalY, [
+            {
+                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
+                Id = element.ElementId
+                BoundingBox = {
+                    X = x
+                    Y = y
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
+                }
+            }
+            yield! renderChildren
+        ]
+
+let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree renderFloating =
     match element.ElementType with
     | Container container ->
-        let layout = container.Layout
-        let padding = layout.Padding
-        match layout.Direction with
-        | TopToBottom ->
-            let childX = x + float32 padding.Left
-            let (y', renderChildren) =
-                tree
-                |> ElementTree.getChildElementIds element.ElementId
-                |> List.choose (fun id ->
-                    ElementTree.getElement tree id
-                )
-                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
-                |> List.fold (fun (cy, prev) child -> 
-                    let (_, cy', commands') = elementToRenderCommand (childX, cy) child tree
-                    (cy + child.Dimensions.Height + float32 layout.Gap, [
-                        yield! prev
-                        yield! commands'
-                    ])
-                ) (y + float32 padding.Top, [])
-            let finalX = childX + float32 padding.Right
-            let finalY = y
-            finalX, finalY, [
-                {
-                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
-                    Id = element.ElementId
-                    BoundingBox = {
-                        X = x
-                        Y = y
-                        Width = element.Dimensions.Width
-                        Height = element.Dimensions.Height
-                    }
-                }
-                yield! renderChildren
-            ]
-        | LeftToRight ->
-            let childY = y + float32 padding.Top
-            let (x', renderChildren) =
-                tree
-                |> ElementTree.getChildElementIds element.ElementId
-                |> List.choose (fun id ->
-                    ElementTree.getElement tree id
-                )
-                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
-                |> List.fold (fun (cx, prev) child -> 
-                    let (cx', _, commands') = elementToRenderCommand (cx, childY) child tree
-                    (cx + child.Dimensions.Width + float32 layout.Gap, [
-                        yield! prev
-                        yield! commands'
-                    ])
-                ) (x + float32 padding.Left, [])
-            let finalX = x
-            let finalY = childY + float32 padding.Bottom
-            finalX, finalY, [
-                {
-                    RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
-                    Id = element.ElementId
-                    BoundingBox = {
-                        X = x
-                        Y = y
-                        Width = element.Dimensions.Width
-                        Height = element.Dimensions.Height
-                    }
-                }
-                yield! renderChildren
-            ]
+        //skip floating
+        if container.Floating.IsNone || renderFloating
+        then renderContainer elementToRenderCommand (x,y) container element tree
+        else x,y,[]
     | TextElement txt ->
         x, y, [
             {
@@ -143,13 +150,101 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
             }
         ]
 
+let floatingElementsToRenderCommands (commands: RenderCommand list) tree =
+    tree.Nodes
+    |> Map.values
+    |> List.ofSeq
+    |> List.choose (fun element ->
+        match element.ElementType with
+        | Container config ->
+            match config.Floating with
+            | None -> None
+            | Some floatingConfig ->
+                Some (element, config, floatingConfig)
+        | _ -> None
+    )
+    |> List.sortBy (fun (_, _, floatingConfig) ->
+        floatingConfig.ZIndex
+    )
+    |> List.collect (fun (element, config, floatingConfig) ->
+        (match floatingConfig.AttachTo with
+        | Parent ->
+            getParentId tree element.ElementId
+            |> Option.bind (fun parentId -> 
+                commands
+                |> List.tryFind (fun command ->
+                    command.Id = parentId
+                )
+            )
+        | ElementWithId ->
+            lookupElementId tree floatingConfig.ParentId
+            |> Option.bind (fun parentId ->
+                commands
+                |> List.tryFind (fun command ->
+                    command.Id = parentId
+                )
+            )
+        | Root ->
+            commands
+            |> List.tryFind (fun command ->
+                command.Id = tree.Root
+            )
+        )
+        |> Option.map (fun command ->
+            let (targetX, targetY) =
+                match floatingConfig.AttachPointTarget with
+                | LeftTop -> command.BoundingBox.X, command.BoundingBox.Y
+                | LeftCenter -> command.BoundingBox.X, command.BoundingBox.Y + command.BoundingBox.Height / 2f
+                | LeftBottom -> command.BoundingBox.X, command.BoundingBox.Y + command.BoundingBox.Height
+                | CenterTop -> command.BoundingBox.X + command.BoundingBox.Width /2f, command.BoundingBox.Y
+                | CenterCenter -> command.BoundingBox.X + command.BoundingBox.Width /2f, command.BoundingBox.Y + command.BoundingBox.Height / 2f
+                | CenterBottom -> command.BoundingBox.X + command.BoundingBox.Width /2f, command.BoundingBox.Y + command.BoundingBox.Height
+                | RightTop -> command.BoundingBox.X + command.BoundingBox.Width, command.BoundingBox.Y
+                | RightCenter -> command.BoundingBox.X + command.BoundingBox.Width, command.BoundingBox.Y + command.BoundingBox.Height / 2f
+                | RightBottom -> command.BoundingBox.X + command.BoundingBox.Width, command.BoundingBox.Y + command.BoundingBox.Height
+            let (elementOffsetX, elementOffsetY) =
+                match floatingConfig.AttachPointElement with
+                | LeftTop -> 0f,0f
+                | LeftCenter -> 0f,element.Dimensions.Height / 2f
+                | LeftBottom -> 0f,element.Dimensions.Height
+                | CenterTop -> element.Dimensions.Width / 2f,0f
+                | CenterCenter -> element.Dimensions.Width / 2f,element.Dimensions.Height / 2f
+                | CenterBottom -> element.Dimensions.Width / 2f,element.Dimensions.Height
+                | RightTop -> element.Dimensions.Width,0f
+                | RightCenter -> element.Dimensions.Width,element.Dimensions.Height / 2f
+                | RightBottom -> element.Dimensions.Width,element.Dimensions.Height
+            
+            let offsetX, offsetY = floatingConfig.Offset.X, floatingConfig.Offset.Y
 
-let buildRenderCommands (x,y) (tree: ElementTree.ElementTree) =
+            let position = (targetX - elementOffsetX + offsetX, targetY - elementOffsetY + offsetY)
+
+            let _,_, commands = elementToRenderCommand position element tree true
+            commands
+            |> List.map (fun c ->
+                match c.Id = element.ElementId with
+                | false -> c
+                | true -> 
+                    let box = 
+                        { c.BoundingBox with
+                            Width = c.BoundingBox.Width + floatingConfig.Expand.X;
+                            Height = c.BoundingBox.Height + floatingConfig.Expand.Y;
+                        }
+                    { c with BoundingBox = box }
+            )
+        )
+        |> Option.defaultValue []
+    )
+
+let buildRenderCommands (x,y) (tree: ElementTree) =
     tree.Root
-    |> ElementTree.getElement tree
+    |> getElement tree
     |> Option.map (fun root ->
         let _,_,commands = 
-            elementToRenderCommand (x,y) root tree
-        commands
+            elementToRenderCommand (x,y) root tree false
+        let floatingCommands =
+            floatingElementsToRenderCommands commands tree
+        
+        floatingCommands
+        |> List.append commands
     )
     |> Option.defaultValue []

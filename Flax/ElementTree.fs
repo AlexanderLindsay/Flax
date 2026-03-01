@@ -1,4 +1,4 @@
-module Flax.ElementTree
+module Flax.ElementTreeModule
 
 open System.Collections.Generic
 
@@ -7,20 +7,30 @@ open Element
 type ElementTree =
     {
         Root: ElementId;
+        IdsLookup: Map<string, ElementId>;
         Nodes: Map<ElementId, Element>;
         Connections: Map<ElementId, ElementId list>;
+        Parents: Map<ElementId, ElementId>;
     }
 
 let addElement element tree =
+    let ids =
+        match element.ElementId.Name with
+        | None -> tree.IdsLookup
+        | Some name ->
+            Map.add name element.ElementId tree.IdsLookup
     { tree with
+        IdsLookup = ids
         Nodes = Map.add element.ElementId element tree.Nodes
     }
 
 let createTree root =
     {
         Root = root.ElementId;
+        IdsLookup = Map.empty;
         Nodes = Map.empty;
         Connections = Map.empty;
+        Parents = Map.empty;
     }
     |> addElement root
 
@@ -35,8 +45,14 @@ let addConnection parentId childId tree =
             |> Option.defaultValue [childId]
             |> Some
         )
+
+    let parents' =
+        tree.Parents
+        |> Map.add childId parentId
+
     { tree with
         Connections = connections'
+        Parents = parents'
     }
 
 let addChildElement parentId element tree =
@@ -51,6 +67,14 @@ let getChildElementIds parentId tree =
 
 let getElement tree elementId =
     tree.Nodes
+    |> Map.tryFind elementId
+
+let lookupElementId tree name =
+    tree.IdsLookup
+    |> Map.tryFind name
+
+let getParentId tree elementId =
+    tree.Parents
     |> Map.tryFind elementId
 
 let updateElement elementId update tree =

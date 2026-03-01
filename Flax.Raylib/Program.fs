@@ -57,6 +57,21 @@ let rectangle position size=
 let color (color: Color) = 
     Raylib_cs.Color (color.R, color.G, color.B, color.A)
 
+type ModalState
+    = Open
+    | Closed
+
+type Model =
+    {
+        SquareColor: string
+        ModalState: ModalState
+    }
+
+type Message
+    = ChangeSquareColor
+    | OpenModal
+    | CloseModal
+
 let drawBorder startPos endPos (borderSide: BorderSide option) =
     borderSide
     |> Option.iter (fun side ->
@@ -113,9 +128,9 @@ let renderFlax isDebug storedFonts renderCommand =
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
-let buildFlax squareColor (changeColor: PointerState -> unit) =
+let buildFlax model (dispatch: Message -> PointerState -> unit ) =
     let sq =
-        match squareColor with
+        match model.SquareColor with
         | "white" -> Colors.White
         | "blue" -> Colors.Blue
         | _ -> Colors.White
@@ -188,7 +203,7 @@ let buildFlax squareColor (changeColor: PointerState -> unit) =
                         Height (fixedSize 50f)
                     }
                 ];
-                attrs.onHover changeColor;
+                attrs.onHover <| dispatch ChangeSquareColor;
             ]
             flax [ 
                 attrs.backgroundColor Colors.White; 
@@ -203,15 +218,68 @@ let buildFlax squareColor (changeColor: PointerState -> unit) =
                     attrs.borderRight 2us Colors.Black;
                     attrs.borderTop 3us Colors.Black;
                     attrs.borderBottom 4us Colors.Black;
-                ]
+                ];
+                match model.ModalState with
+                | Closed ->
+                    attrs.onHover <| dispatch OpenModal
+                | Open ->
+                    attrs.onHover <| dispatch CloseModal
             ]
             flaxText [
                 attrs.fontColor Colors.White
             ] "some text"
         }
-        flaxText [
-            attrs.fontColor Colors.White
-        ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
+
+        flax [
+            attrs.layout [
+                Direction TopToBottom
+            ]
+        ] {
+            flaxText [
+                attrs.fontColor Colors.White
+            ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
+
+            flaxText [
+                attrs.fontColor Colors.White
+            ] <| sprintf "Modal State: %O" model.ModalState
+        }
+
+        match model.ModalState with
+        | Closed -> empty
+        | Open ->
+            flax [
+                attrs.layout [
+                    size {
+                        Width (percent 100f)
+                        Height (percent 100f)
+                    }
+                ]
+                attrs.backgroundColor <| Colors.Custom 20 20 20 100
+                attrs.floating [
+                    AttachTo Root;
+                    CaptureMode Capture;
+                ]
+                attrs.onHover <| dispatch CloseModal
+            ]
+            flax [
+                attrs.backgroundColor Colors.Pink
+                attrs.layout [
+                    size { 
+                        Width (fixedSize 250f)
+                        Height (fixedSize 250f)
+                    }
+                ]
+                attrs.floating [
+                    Offset <| Vector2 (75f, 25f)
+                    AttachTo Root;
+                    CaptureMode Capture;
+                    ZIndex 1s;
+                ]
+            ] {
+                flaxText [
+                    attrs.fontColor Colors.White
+                ] "Modal Text Test"
+            }
     }
 
 let buildButtonState current previous =
@@ -231,7 +299,7 @@ let buildButtonState current previous =
 
 let buildPointerState previous =
     let posVec = Raylib.GetMousePosition()
-    let position = { X = posVec.X; Y = posVec.Y }
+    let position = new Vector2(posVec.X, posVec.Y)
 
     let isLeftDown = 
         Raylib.IsMouseButtonDown(Raylib_cs.MouseButton.Left)
@@ -255,6 +323,18 @@ let buildPointerState previous =
         RightButtonState = rightState;
     }
 
+let handleMessage state message =
+    match message with
+    | ChangeSquareColor ->
+        match state.SquareColor with
+        | "white" -> { state with SquareColor = "blue" }
+        | "blue" -> { state with SquareColor = "white" }
+        | _ -> { state with SquareColor = "white" } 
+    | OpenModal ->
+        { state with ModalState = Open }
+    | CloseModal ->
+        { state with ModalState = Closed }
+
 let runRayLib () =
     Raylib.InitWindow (1000, 400, "Hello World")
 
@@ -271,7 +351,11 @@ let runRayLib () =
         fontDim dim.X dim.Y
     ), currentPointerState)
 
-    let mutable squareColor = "white"
+    let mutable state = 
+        { 
+            SquareColor = "white";
+            ModalState = Closed;
+        }
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
         Raylib.BeginDrawing ()
@@ -281,13 +365,10 @@ let runRayLib () =
 
         ec.SetPointerState currentPointerState
 
-        buildFlax squareColor (fun ps ->
+        buildFlax state (fun message ps ->
             match ps.LeftButtonState with
             | PressedThisFrame ->
-                match squareColor with
-                | "white" -> squareColor <- "blue"
-                | "blue" -> squareColor <- "white"
-                | _ -> squareColor <- "white"
+                state <- handleMessage state message
             | _ -> ()
         )
         |> build ec (0f, 0f)

@@ -20,7 +20,7 @@ type ElementBuilder (elementConfig: ContainerElementConfig) =
             ec.OpenElement b.Config
             ec.CloseElement ()
         )
-
+    
     member inline this.Run([<InlineIfLambda>] children: Node) : Node =
         Node (fun ec ->
             ec.OpenElement this.Config

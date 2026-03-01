@@ -3,8 +3,9 @@ module Flax.ElementContext
 open Element
 open Attributes
 open FontMeasurement
-open ElementTree
+open ElementTreeModule
 open RenderCommands
+open System.Numerics
 
 let epsilon = 0.01f
 let float_max = System.Single.MaxValue
@@ -15,14 +16,14 @@ let withInEpsilon a b =
 
 type ElementContextState = {
     SequenceNumber: int;
-    Tree: ElementTree.ElementTree;
+    Tree: ElementTree;
     OpenElements: Element list;
     FontState: FontState;
     PointerState: PointerState;
     PreviousLayout: RenderCommand list;
 }
 
-let checkInBox (box: BoundingBox) (position: Position) =
+let checkInBox (box: BoundingBox) (position: Vector2) =
     let x = box.X <= position.X && (box.X + box.Width) >= position.X
     let y = box.Y <= position.Y && (box.Y + box.Height) >= position.Y
     x && y
@@ -109,6 +110,7 @@ let getLayout element =
 
 type AxisMethods =
     {
+        AxisName: string
         GetSize: Element -> float32
         GetMinSize: Element -> float32
         GetPadding: LayoutConfig -> float32
@@ -237,13 +239,13 @@ let growAndShrink axis tree =
             | Fixed f ->
                 { root with Dimensions.Width = clamp f f root.Dimensions.Width }
         match layout.Sizing.Height with
-        | Percent _ -> root
+        | Percent _ -> widthUpdate
         | Grow (gMin, gMax) ->
-            { root with Dimensions.Height = clamp gMin gMax root.Dimensions.Height }
+            { widthUpdate with Dimensions.Height = clamp gMin gMax root.Dimensions.Height }
         | Fit (fMin, fMax) ->
-            { root with Dimensions.Height = clamp fMin fMax root.Dimensions.Height }
+            { widthUpdate with Dimensions.Height = clamp fMin fMax root.Dimensions.Height }
         | Fixed f ->
-            { root with Dimensions.Height = clamp f f root.Dimensions.Height }
+            { widthUpdate with Dimensions.Height = clamp f f root.Dimensions.Height }
     )
     |> breadthFirstSearch
     |> Seq.fold (fun currentTree parentId ->
@@ -251,21 +253,68 @@ let growAndShrink axis tree =
         | None -> currentTree
         | Some parent ->
             let parentLayout = getLayout parent
-            let parentSize = axis.GetSize parent
             let parentPadding = axis.GetPadding parentLayout
             let sizingAlongAxis = axis.CheckAlongAxis parentLayout
+
+            let parentSize = 
+                (match parent.ElementType with
+                | Container config -> 
+                    config.Floating
+                | _ -> None
+                )
+                |> Option.bind (fun floatingConfig ->
+                    match floatingConfig.AttachTo with
+                    | Parent ->
+                        parent.ElementId
+                        |> getParentId tree
+                        |> Option.bind (getElement tree)
+                    | ElementWithId ->
+                        lookupElementId tree floatingConfig.ParentId
+                        |> Option.bind (getElement tree)
+                    | Root ->
+                        getElement tree tree.Root
+                )
+                |> Option.map (fun p ->
+                    axis.GetSize p
+                )
+                |> Option.bind (fun ps -> 
+                    match (axis.GetSizeAxis parentLayout) with
+                    | Percent pct -> 
+                        ps * pct
+                        |> Some
+                    | Grow _ -> 
+                        ps
+                        |> Some
+                    | _ -> None
+                )
+                |> Option.defaultValue (axis.GetSize parent)
+            
+            let currentTree' = axis.UpdateElementSize currentTree parentId parentSize
+
             let gap = 
                 parentLayout.Gap
                 |> float32
             
             let childElements =
-                currentTree
+                currentTree'
                 |> getChildElementIds parent.ElementId
-                |> List.choose (getElement tree)
+                // filter out floating elements from child element list
+                // because they should not affect the size of the parent or other child elements layouts
+                |> List.choose (fun id ->
+                    let elementMaybe = getElement tree id
+                    elementMaybe
+                    |> Option.bind (fun element ->
+                        match element.ElementType with
+                        | Container config ->
+                            if config.Floating.IsNone then Some element else None
+                        | _ -> Some element
+                    )
+                )
             
             let growShrinkData = 
                 childElements
                 |> List.fold (fun acc child ->
+
                     let childLayout = getLayout child
                     let childSize = axis.GetSize child
                     let childSizeAxis = axis.GetSizeAxis childLayout
@@ -304,7 +353,7 @@ let growAndShrink axis tree =
                 ) { Index = 0; InnerContentSize = 0f; GrowContainerCount = 0; TotalPaddingAndGaps = parentPadding; ResizableElements = []; }
             
             //expand percentage containers
-            let (currentTree', innerContentSize) = 
+            let (finalTree, innerContentSize) = 
                 childElements
                 |> List.fold (fun (t, innerContentSize) child ->
                     let childLayout = getLayout child
@@ -317,14 +366,14 @@ let growAndShrink axis tree =
                             axis.UpdateElementSize t child.ElementId childSize
                         (t', innerContentSize + childSize)
                     | _ -> (t, innerContentSize)
-                ) (currentTree, growShrinkData.InnerContentSize)
+                ) (currentTree', growShrinkData.InnerContentSize)
             
             let growShrinkData' = { growShrinkData with InnerContentSize = innerContentSize }
 
             match sizingAlongAxis with
             | false ->
                 growShrinkData'.ResizableElements
-                |> List.choose (getElement currentTree')
+                |> List.choose (getElement finalTree)
                 |> List.fold (fun t child ->
                     let childLayout = getLayout child
                     let childSizeAxis = axis.GetSizeAxis childLayout
@@ -342,17 +391,17 @@ let growAndShrink axis tree =
                         clamp minSize maxSize growChildSize
                     
                     axis.UpdateElementSize t child.ElementId childSize'
-                ) currentTree'
+                ) finalTree
             | true ->
                 let sizeToDistribute = parentSize - parentPadding - innerContentSize;
                 match sizeToDistribute < 0f with
                 | true -> // not enough space - compress children
-                    let (shrunkenTree, _, _) = shrink axis currentTree' sizeToDistribute growShrinkData'.ResizableElements
+                    let (shrunkenTree, _, _) = shrink axis finalTree sizeToDistribute growShrinkData'.ResizableElements
                     shrunkenTree
                 | false -> // distribute extra space
                     let elementsToGrow = 
                         growShrinkData'.ResizableElements
-                        |> List.choose (getElement currentTree')
+                        |> List.choose (getElement finalTree)
                         |> List.filter (fun element ->
                             let layout = getLayout element
                             let sizeAxis = axis.GetSizeAxis layout
@@ -361,12 +410,13 @@ let growAndShrink axis tree =
                             | _ -> false
                         )
                         |> List.map (fun element -> element.ElementId)
-                    let (expandedTree, _, _) = grow axis currentTree' sizeToDistribute elementsToGrow
+                    let (expandedTree, _, _) = grow axis finalTree sizeToDistribute elementsToGrow
                     expandedTree
     ) tree
 
 let growAndShrinkXAxis tree =
     let axis = {
+        AxisName = "Width"
         GetSize = (fun e -> e.Dimensions.Width)
         GetMinSize = (fun e -> e.Dimensions.MinWidth)
         GetPadding = (fun l -> 
@@ -392,6 +442,7 @@ let growAndShrinkXAxis tree =
 
 let growAndShrinkYAxis tree =
     let axis = {
+        AxisName = "Height"
         GetSize = (fun e -> e.Dimensions.Height)
         GetMinSize = (fun e -> e.Dimensions.MinHeight)
         GetPadding = (fun l -> 
@@ -447,8 +498,6 @@ let updateTree updater state =
 //* grow & shrink widths
 //* wrap text
 //* grow & shrink heights
-//* positions
-//* draw commands
 
 let finalize state =
     state
@@ -458,9 +507,53 @@ let finalize state =
     //text wrapping propagation of heights
     |> updateTree growAndShrinkYAxis
     //aspect rations again
-    //zindex sorting
-    //positions
-    //drawCommands
+
+let findDimensionsFromChildElements layout children topBottomPadding leftRightPadding =
+    match layout.Direction with
+    | LeftToRight ->
+        let leftToRight =
+            children
+            |> List.fold (fun dim child -> 
+                { dim with
+                    ElementDimensions.Width = child.Dimensions.Width + dim.Width
+                    MinWidth = child.Dimensions.MinWidth + dim.MinWidth
+                    Height = max (child.Dimensions.Height + topBottomPadding) dim.Height
+                    MinHeight = max (child.Dimensions.MinHeight + topBottomPadding) dim.MinHeight
+                }
+            ) (initWidthDimensions leftRightPadding)
+        let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
+        { leftToRight with 
+            Width = leftToRight.Width + childGap
+            MinWidth = leftToRight.MinWidth + childGap
+        }
+    | TopToBottom ->
+        let topToBottom =
+            children
+            |> List.fold (fun dim child -> 
+                { dim with
+                    ElementDimensions.Height = child.Dimensions.Height + dim.Height
+                    MinHeight = child.Dimensions.MinHeight + dim.MinHeight
+                    Width = max (child.Dimensions.Width + leftRightPadding) dim.Width
+                    MinWidth = max (child.Dimensions.MinWidth + leftRightPadding) dim.MinWidth
+                }
+            ) (initHeightDimensions topBottomPadding)
+        let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
+        { topToBottom with 
+            Height = topToBottom.Height + childGap
+            MinHeight = topToBottom.MinHeight + childGap
+        }
+
+let getPercentageOrGrow axis parentSize =
+    match axis with
+    | Percent pct ->
+        parentSize
+        |> Option.map (fun ps -> ps * pct)
+        |> Option.defaultValue 0f
+    | Grow _ ->
+        parentSize
+        |> Option.map (fun ps -> ps)
+        |> Option.defaultValue 0f
+    | _ -> 0f
 
 // distribute width or height depending on layout
 // clamp values
@@ -475,39 +568,37 @@ let closeContainer element (container: ContainerElementConfig) tree =
         |> List.choose (fun id -> getElement tree id)
 
     let dimensions = 
-        match layout.Direction with
-        | LeftToRight ->
-            let leftToRight =
-                children
-                |> List.fold (fun dim child -> 
-                    { dim with
-                        ElementDimensions.Width = child.Dimensions.Width + dim.Width
-                        MinWidth = child.Dimensions.MinWidth + dim.MinWidth
-                        Height = max (child.Dimensions.Height + topBottomPadding) dim.Height
-                        MinHeight = max (child.Dimensions.MinHeight + topBottomPadding) dim.MinHeight
-                    }
-                ) (initWidthDimensions leftRightPadding)
-            let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
-            { leftToRight with 
-                Width = leftToRight.Width + childGap
-                MinWidth = leftToRight.MinWidth + childGap
-            }
-        | TopToBottom ->
-            let topToBottom =
-                children
-                |> List.fold (fun dim child -> 
-                    { dim with
-                        ElementDimensions.Height = child.Dimensions.Height + dim.Height
-                        MinHeight = child.Dimensions.MinHeight + dim.MinHeight
-                        Width = max (child.Dimensions.Width + leftRightPadding) dim.Width
-                        MinWidth = max (child.Dimensions.MinWidth + leftRightPadding) dim.MinWidth
-                    }
-                ) (initHeightDimensions topBottomPadding)
-            let childGap = float32 layout.Gap * (max (float32 children.Length - 1f) 0f)
-            { topToBottom with 
-                Height = topToBottom.Height + childGap
-                MinHeight = topToBottom.MinHeight + childGap
-            }
+        findDimensionsFromChildElements layout children topBottomPadding leftRightPadding
+        // match container.Floating with
+        // | Some floatingConfig ->
+        //     let parent = 
+        //         match floatingConfig.AttachTo with
+        //         | Parent ->
+        //             container.Id
+        //             |> Option.bind (lookupElementId tree)
+        //             |> Option.bind (getParentId tree)
+        //             |> Option.bind (getElement tree)
+        //         | ElementWithId ->
+        //             lookupElementId tree floatingConfig.ParentId
+        //             |> Option.bind (getElement tree)
+        //         | Root ->
+        //             getElement tree tree.Root
+        //     let width =
+        //         parent
+        //         |> Option.map (fun p -> p.Dimensions.Width)
+        //         |> getPercentageOrGrow layout.Sizing.Width 
+        //     let height =
+        //         parent
+        //         |> Option.map (fun p -> p.Dimensions.Height)
+        //         |> getPercentageOrGrow layout.Sizing.Height 
+        //     {
+        //         Width = width;
+        //         MinWidth = width;
+        //         Height = height;
+        //         MinHeight = height;
+        //     }
+        // | None ->
+        //     findDimensionsFromChildElements layout children topBottomPadding leftRightPadding
     dimensions
     |> clampWidth layout.Sizing.Width
     |> clampHeight layout.Sizing.Height
@@ -609,11 +700,6 @@ type ElementContext (measureFont, pointerState) =
             let config = 
                 match isHover with
                 | true ->
-                    match elementConfig.OnHover with
-                    | Some handler ->
-                        handler state.PointerState
-                    | None -> ()
-
                     elementConfig.OnHoverStyles
                     |> Option.defaultValue elementConfig
                 | false ->
@@ -642,6 +728,43 @@ type ElementContext (measureFont, pointerState) =
             let layout =
                 finalState.Tree
                 |> buildRenderCommands (x,y)
+            
+            layout
+            |> List.where (fun rc ->
+                checkInBox rc.BoundingBox finalState.PointerState.Position
+            )
+            |> List.choose (fun rc ->
+                getElement finalState.Tree rc.Id
+                |> Option.bind (fun element ->
+                    match element.ElementType with
+                    | Container containerConfig ->
+                        (element, containerConfig)
+                        |> Some
+                    | _ -> None
+                )
+            )
+            |> List.sortByDescending (fun (element, containerConfig) ->
+                containerConfig.Floating
+                |> Option.map (fun f -> f.ZIndex)
+                |> Option.defaultValue 0s
+            )
+            |> List.fold (fun handle (element, containerConfig) ->
+                match handle with
+                | false -> false
+                | true ->
+                    containerConfig.OnHover
+                    |> Option.iter (fun a -> a finalState.PointerState)
+
+                    containerConfig.Floating
+                    |> Option.map (fun floatingConfig ->
+                        match floatingConfig.CaptureMode with
+                        | Passthrough -> true
+                        | Capture -> false
+                    )
+                    |> Option.defaultValue true
+            ) true
+            |> ignore
+
             channel.Reply layout
 
             let root = createRoot ()
