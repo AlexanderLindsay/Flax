@@ -250,8 +250,8 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [
                 attrs.layout [
                     size {
-                        Width (percent 100f)
-                        Height (percent 100f)
+                        Width (percent 1f)
+                        Height (percent 1f)
                     }
                 ]
                 attrs.backgroundColor <| Colors.Custom 20 20 20 100

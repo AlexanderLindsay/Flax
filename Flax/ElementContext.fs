@@ -566,39 +566,17 @@ let closeContainer element (container: ContainerElementConfig) tree =
         tree
         |> getChildElementIds element.ElementId
         |> List.choose (fun id -> getElement tree id)
+        //exclude floating elements
+        |> List.choose (fun e ->
+            match e.ElementType with
+            | Container config ->
+                if config.Floating.IsNone then Some e else None
+            | _ -> Some e
+        )
 
     let dimensions = 
         findDimensionsFromChildElements layout children topBottomPadding leftRightPadding
-        // match container.Floating with
-        // | Some floatingConfig ->
-        //     let parent = 
-        //         match floatingConfig.AttachTo with
-        //         | Parent ->
-        //             container.Id
-        //             |> Option.bind (lookupElementId tree)
-        //             |> Option.bind (getParentId tree)
-        //             |> Option.bind (getElement tree)
-        //         | ElementWithId ->
-        //             lookupElementId tree floatingConfig.ParentId
-        //             |> Option.bind (getElement tree)
-        //         | Root ->
-        //             getElement tree tree.Root
-        //     let width =
-        //         parent
-        //         |> Option.map (fun p -> p.Dimensions.Width)
-        //         |> getPercentageOrGrow layout.Sizing.Width 
-        //     let height =
-        //         parent
-        //         |> Option.map (fun p -> p.Dimensions.Height)
-        //         |> getPercentageOrGrow layout.Sizing.Height 
-        //     {
-        //         Width = width;
-        //         MinWidth = width;
-        //         Height = height;
-        //         MinHeight = height;
-        //     }
-        // | None ->
-        //     findDimensionsFromChildElements layout children topBottomPadding leftRightPadding
+
     dimensions
     |> clampWidth layout.Sizing.Width
     |> clampHeight layout.Sizing.Height

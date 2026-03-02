@@ -105,7 +105,12 @@ let fixedSize size =
     Fixed size
 
 let percent size =
-    Percent size
+    Percent
+    <| 
+        match size with
+        | s when s > 1f -> s / 100f
+        | s when s < 0f -> 0f
+        | _ -> size
 
 type SizingBuilder () =
     member _.Yield _ : Sizing = 
