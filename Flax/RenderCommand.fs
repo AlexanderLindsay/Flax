@@ -62,9 +62,47 @@ let getBorderData (borders: ContainerBorders) =
             |> Option.map getBorderSide
     }
 
+let calculateExtraSpace container element tree =
+    let useWidth =
+        match container.Layout.Direction with
+        | LeftToRight -> true
+        | TopToBottom -> false
+
+    let contentWidth, contentHeight = 
+        tree
+        |> getChildElementIds element.ElementId
+        |> List.choose (fun id ->
+            getElement tree id
+        )
+        |> List.fold (fun (w,h) child ->
+            if useWidth then
+                w + child.Dimensions.Width, max h child.Dimensions.Height
+            else
+                max w child.Dimensions.Width, h + child.Dimensions.Height
+        ) (0f, 0f)
+    
+    match useWidth with
+    | true ->
+        let es = (element.Dimensions.Width - (float32 container.Layout.Padding.Left + float32 container.Layout.Padding.Right) - contentWidth)
+        match container.Layout.ChildAlignment.X with
+        | LayoutAlignmentX.Left -> 0f
+        | LayoutAlignmentX.Center ->
+            es / 2f
+        | _ -> es
+    | false ->
+        let es = (element.Dimensions.Height - (float32 container.Layout.Padding.Top + float32 container.Layout.Padding.Bottom) - contentHeight)
+        match container.Layout.ChildAlignment.Y with
+        | LayoutAlignmentY.Top -> 0f
+        | LayoutAlignmentY.Center ->
+            es / 2f
+        | _ -> es
+
 let renderContainer renderChild (x,y) container element tree =
     let layout = container.Layout
     let padding = layout.Padding
+
+    let extraSpace = calculateExtraSpace container element tree
+
     match layout.Direction with
     | TopToBottom ->
         let childX = x + float32 padding.Left
@@ -76,12 +114,18 @@ let renderContainer renderChild (x,y) container element tree =
             )
             |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
             |> List.fold (fun (cy, prev) child -> 
-                let (_, cy', commands') = renderChild (childX, cy) child tree false
+                let whiteSpaceAroundChild = element.Dimensions.Width - (float32 padding.Left + float32 padding.Right) - child.Dimensions.Width
+                let cx =
+                    match layout.ChildAlignment.X with
+                    | LayoutAlignmentX.Left -> childX
+                    | LayoutAlignmentX.Center -> childX + whiteSpaceAroundChild / 2f
+                    | LayoutAlignmentX.Right -> childX + whiteSpaceAroundChild
+                let (_, cy', commands') = renderChild (cx, cy) child tree false
                 (cy + child.Dimensions.Height + float32 layout.Gap, [
                     yield! prev
                     yield! commands'
                 ])
-            ) (y + float32 padding.Top, [])
+            ) (y + float32 padding.Top + extraSpace, [])
         let finalX = childX + float32 padding.Right
         let finalY = y
         finalX, finalY, [
@@ -107,12 +151,18 @@ let renderContainer renderChild (x,y) container element tree =
             )
             |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
             |> List.fold (fun (cx, prev) child -> 
-                let (cx', _, commands') = renderChild (cx, childY) child tree false
+                let whiteSpaceAroundChild = element.Dimensions.Height - (float32 padding.Top + float32 padding.Bottom) - child.Dimensions.Height
+                let cy =
+                    match layout.ChildAlignment.Y with
+                    | LayoutAlignmentY.Top -> childY
+                    | LayoutAlignmentY.Center -> childY + whiteSpaceAroundChild / 2f
+                    | LayoutAlignmentY.Bottom -> childY + whiteSpaceAroundChild
+                let (cx', _, commands') = renderChild (cx, cy) child tree false
                 (cx + child.Dimensions.Width + float32 layout.Gap, [
                     yield! prev
                     yield! commands'
                 ])
-            ) (x + float32 padding.Left, [])
+            ) (x + float32 padding.Left + extraSpace, [])
         let finalX = x
         let finalY = childY + float32 padding.Bottom
         finalX, finalY, [

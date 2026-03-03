@@ -64,14 +64,12 @@ type LayoutProps
     = Direction of LayoutDirection
     | Padding of Padding
     | Gap of uint16
-    | ChildAlignment of ChildAlignmentProps list
+    | ChildAlignmentX of LayoutAlignmentX
+    | ChildAlignmentY of LayoutAlignmentY
     | Sizing of Sizing
 and LayoutDirection
     = LeftToRight
     | TopToBottom
-and ChildAlignmentProps
-    = AlignmentX of LayoutAlignmentX
-    | AlignmentY of LayoutAlignmentY
 and LayoutAlignmentX
     = Left
     | Right
@@ -136,7 +134,13 @@ type LayoutConfig =
         Direction: LayoutDirection
         Padding: Padding
         Gap: uint16
+        ChildAlignment: ChildAlignment
     } 
+and ChildAlignment =
+    {
+        X: LayoutAlignmentX
+        Y: LayoutAlignmentY
+    }
 
 let defaultSize =
     {
@@ -152,6 +156,10 @@ let emptyLayout =
             Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
         }
         Gap = 0us
+        ChildAlignment = {
+            X = Left;
+            Y = Top;
+        }
     }
 
 let buildLayoutConfig layout layoutProps =
@@ -166,7 +174,10 @@ let buildLayoutConfig layout layoutProps =
             { l with Padding = pad }
         | Gap gap -> 
             { l with Gap = gap }
-        | _ -> l
+        | ChildAlignmentX cax ->
+            { l with ChildAlignment = { l.ChildAlignment with X = cax } }
+        | ChildAlignmentY cay ->
+            { l with ChildAlignment = { l.ChildAlignment with Y = cay } }
     ) layout 
 
 type BorderProps

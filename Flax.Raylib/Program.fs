@@ -151,6 +151,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
                     Width (fixedSize 200f)
                     Height (fixedSize 200f)
                 }
+                ChildAlignmentY LayoutAlignmentY.Center
             ];
         ] {
             flaxText [
@@ -159,6 +160,15 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flaxText [
                 attrs.fontColor Colors.White
             ] "more text more text, here is a bunch more text"
+            flax [
+                attrs.backgroundColor Colors.Red;
+                attrs.layout [ 
+                    size { 
+                        Width (fixedSize 20f)
+                        Height (fixedSize 20f)
+                    }
+                ];
+            ]
         }
         flax [ 
             attrs.backgroundColor Colors.Red; 
@@ -170,6 +180,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
                     Width (fixedSize 200f)
                     Height (fixedSize 350f)
                 }
+                ChildAlignmentX LayoutAlignmentX.Center
             ];
             attrs.onHoverStyles [
                 attrs.layout [ 
