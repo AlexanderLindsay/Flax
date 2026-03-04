@@ -105,8 +105,8 @@ let getLayout element =
             }
             Gap = 0us
             ChildAlignment = {
-                X = LayoutAlignmentX.Left;
-                Y = LayoutAlignmentY.Top;
+                X = AlignmentX.Left;
+                Y = AlignmentY.Top;
             }
         }
     | Container config ->

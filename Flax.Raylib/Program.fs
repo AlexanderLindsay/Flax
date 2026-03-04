@@ -72,42 +72,36 @@ type Message
     | OpenModal
     | CloseModal
 
-let drawBorder startPos endPos (borderSide: BorderSide option) =
-    borderSide
-    |> Option.iter (fun side ->
-        Raylib.DrawLineEx(startPos, endPos, side.Width, color side.Color)
-    )
+let drawBorder startPos endPos (borderSide: BorderSide) =
+    if borderSide.BorderWidth > 0us && borderSide.BorderColor <> Colors.Transparent then
+        Raylib.DrawLineEx(startPos, endPos, float32 borderSide.BorderWidth, color borderSide.BorderColor)
 
 let drawBorders box border =
     let leftWidth = 
-        border.Left
-        |> Option.map (fun l -> l.Width / 2f)
-        |> Option.defaultValue 0f
+        border.LeftBorder.BorderWidth / 2us
+        |> float32
 
     let topWidth = 
-        border.Top
-        |> Option.map (fun l -> l.Width / 2f)
-        |> Option.defaultValue 0f
+        border.TopBorder.BorderWidth / 2us
+        |> float32
 
     let rightWidth = 
-        border.Right
-        |> Option.map (fun l -> l.Width / 2f)
-        |> Option.defaultValue 0f
+        border.RightBorder.BorderWidth / 2us
+        |> float32
 
     let bottomWidth = 
-        border.Bottom
-        |> Option.map (fun l -> l.Width / 2f)
-        |> Option.defaultValue 0f
+        border.BottomBorder.BorderWidth / 2us
+        |> float32
 
     let topLeft = vector2 (box.X - leftWidth) (box.Y - topWidth)
     let topRight = vector2 (box.X + box.Width + rightWidth) (box.Y - topWidth)
     let bottomLeft = vector2 (box.X - leftWidth) (box.Y + box.Height + bottomWidth)
     let bottomRight = vector2 (box.X + box.Width + rightWidth) (box.Y + box.Height + bottomWidth)
 
-    drawBorder topLeft bottomLeft border.Left
-    drawBorder topRight bottomRight border.Right
-    drawBorder topLeft topRight border.Top
-    drawBorder bottomLeft bottomRight border.Bottom
+    drawBorder topLeft bottomLeft border.LeftBorder
+    drawBorder topRight bottomRight border.RightBorder
+    drawBorder topLeft topRight border.TopBorder
+    drawBorder bottomLeft bottomRight border.BottomBorder
 
 let renderFlax isDebug storedFonts renderCommand =
     let box = renderCommand.BoundingBox
@@ -138,20 +132,25 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
     flax [
         attrs.backgroundColor Colors.Gray
         attrs.layout [ 
-                Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
+                attrs.pad {
+                    All 10us
+                }
                 Gap 10us
             ];
     ] {
         flax [ 
             attrs.backgroundColor Colors.Blue; 
             attrs.layout [ 
-                Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
+                attrs.pad {
+                    All 10us
+                }
                 Gap 5us
-                size { 
+                attrs.size { 
                     Width (fixedSize 200f)
                     Height (fixedSize 200f)
                 }
-                ChildAlignmentY LayoutAlignmentY.Center
+                attrs.alignY CenterY
+                attrs.alignX Right
             ];
         ] {
             flaxText [
@@ -163,7 +162,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [
                 attrs.backgroundColor Colors.Red;
                 attrs.layout [ 
-                    size { 
+                    attrs.size { 
                         Width (fixedSize 20f)
                         Height (fixedSize 20f)
                     }
@@ -174,13 +173,15 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             attrs.backgroundColor Colors.Red; 
             attrs.layout [ 
                 Direction TopToBottom
-                Padding { Left = 10us; Top = 10us; Right = 10us; Bottom = 10us}
+                attrs.pad {
+                    All 10us
+                }
                 Gap 10us
-                size { 
+                attrs.size { 
                     Width (fixedSize 200f)
                     Height (fixedSize 350f)
                 }
-                ChildAlignmentX LayoutAlignmentX.Center
+                attrs.alignX CenterX
             ];
             attrs.onHoverStyles [
                 attrs.layout [ 
@@ -191,7 +192,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [ 
                 attrs.backgroundColor Colors.White; 
                 attrs.layout [ 
-                    size { 
+                    attrs.size { 
                         Width (fixedSize 50f)
                         Height (fixedSize 50f)
                     }
@@ -199,7 +200,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
                 attrs.onHoverStyles [
                     attrs.backgroundColor Colors.Pink;
                     attrs.layout [
-                        size { 
+                        attrs.size { 
                             Width (fixedSize 75f)
                             Height (fixedSize 75f)
                         }
@@ -209,7 +210,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [ 
                 attrs.backgroundColor sq; 
                 attrs.layout [ 
-                    size { 
+                    attrs.size { 
                         Width (fixedSize 50f)
                         Height (fixedSize 50f)
                     }
@@ -219,17 +220,17 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [ 
                 attrs.backgroundColor Colors.White; 
                 attrs.layout [ 
-                    size { 
+                    attrs.size { 
                         Width (fixedSize 50f)
                         Height (fixedSize 50f)
                     }
                 ];
-                attrs.borders [
-                    attrs.borderLeft 1us Colors.Black;
-                    attrs.borderRight 2us Colors.Black;
-                    attrs.borderTop 3us Colors.Black;
-                    attrs.borderBottom 4us Colors.Black;
-                ];
+                attrs.border {
+                    Left (1us, Colors.Black)
+                    Top (2us, Colors.Black)
+                    Right (3us, Colors.Black)
+                    Bottom (4us, Colors.Black)
+                }
                 match model.ModalState with
                 | Closed ->
                     attrs.onHover <| dispatch OpenModal
@@ -260,7 +261,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
         | Open ->
             flax [
                 attrs.layout [
-                    size {
+                    attrs.size {
                         Width (percent 1f)
                         Height (percent 1f)
                     }
@@ -275,7 +276,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             flax [
                 attrs.backgroundColor Colors.Pink
                 attrs.layout [
-                    size { 
+                    attrs.size { 
                         Width (fixedSize 250f)
                         Height (fixedSize 250f)
                     }

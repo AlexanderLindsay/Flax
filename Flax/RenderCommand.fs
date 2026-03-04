@@ -25,41 +25,11 @@ and RectangleData =
         BackgroundColor: Color
         Borders: BorderData
     }
-and BorderData =
-    {
-        Left: BorderSide option;
-        Right: BorderSide option;
-        Top: BorderSide option;
-        Bottom: BorderSide option;
-    }
-and BorderSide =
-    {
-        Color: Color;
-        Width: float32;
-    }
 and TextData =
     {
         Text: string
         FontId: string
         TextColor: Color
-    }
-
-let getBorderSide (side: ContainerBorderSide) =
-    {
-        Width = float32 side.Width;
-        Color = side.Color;
-    }
-
-let getBorderData (borders: ContainerBorders) = 
-    {
-        Left = borders.Left
-            |> Option.map getBorderSide
-        Right = borders.Right
-            |> Option.map getBorderSide
-        Top = borders.Top
-            |> Option.map getBorderSide
-        Bottom = borders.Bottom
-            |> Option.map getBorderSide
     }
 
 let calculateExtraSpace container element tree =
@@ -85,15 +55,15 @@ let calculateExtraSpace container element tree =
     | true ->
         let es = (element.Dimensions.Width - (float32 container.Layout.Padding.Left + float32 container.Layout.Padding.Right) - contentWidth)
         match container.Layout.ChildAlignment.X with
-        | LayoutAlignmentX.Left -> 0f
-        | LayoutAlignmentX.Center ->
+        | Left -> 0f
+        | CenterX ->
             es / 2f
         | _ -> es
     | false ->
         let es = (element.Dimensions.Height - (float32 container.Layout.Padding.Top + float32 container.Layout.Padding.Bottom) - contentHeight)
         match container.Layout.ChildAlignment.Y with
-        | LayoutAlignmentY.Top -> 0f
-        | LayoutAlignmentY.Center ->
+        | Top -> 0f
+        | CenterY ->
             es / 2f
         | _ -> es
 
@@ -117,9 +87,9 @@ let renderContainer renderChild (x,y) container element tree =
                 let whiteSpaceAroundChild = element.Dimensions.Width - (float32 padding.Left + float32 padding.Right) - child.Dimensions.Width
                 let cx =
                     match layout.ChildAlignment.X with
-                    | LayoutAlignmentX.Left -> childX
-                    | LayoutAlignmentX.Center -> childX + whiteSpaceAroundChild / 2f
-                    | LayoutAlignmentX.Right -> childX + whiteSpaceAroundChild
+                    | Left -> childX
+                    | CenterX -> childX + whiteSpaceAroundChild / 2f
+                    | Right -> childX + whiteSpaceAroundChild
                 let (_, cy', commands') = renderChild (cx, cy) child tree false
                 (cy + child.Dimensions.Height + float32 layout.Gap, [
                     yield! prev
@@ -130,7 +100,7 @@ let renderContainer renderChild (x,y) container element tree =
         let finalY = y
         finalX, finalY, [
             {
-                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
+                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = container.Borders }
                 Id = element.ElementId
                 BoundingBox = {
                     X = x
@@ -154,9 +124,9 @@ let renderContainer renderChild (x,y) container element tree =
                 let whiteSpaceAroundChild = element.Dimensions.Height - (float32 padding.Top + float32 padding.Bottom) - child.Dimensions.Height
                 let cy =
                     match layout.ChildAlignment.Y with
-                    | LayoutAlignmentY.Top -> childY
-                    | LayoutAlignmentY.Center -> childY + whiteSpaceAroundChild / 2f
-                    | LayoutAlignmentY.Bottom -> childY + whiteSpaceAroundChild
+                    | Top -> childY
+                    | CenterY -> childY + whiteSpaceAroundChild / 2f
+                    | Bottom -> childY + whiteSpaceAroundChild
                 let (cx', _, commands') = renderChild (cx, cy) child tree false
                 (cx + child.Dimensions.Width + float32 layout.Gap, [
                     yield! prev
@@ -167,7 +137,7 @@ let renderContainer renderChild (x,y) container element tree =
         let finalY = childY + float32 padding.Bottom
         finalX, finalY, [
             {
-                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = getBorderData container.Borders }
+                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = container.Borders }
                 Id = element.ElementId
                 BoundingBox = {
                     X = x

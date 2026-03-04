@@ -64,20 +64,20 @@ type LayoutProps
     = Direction of LayoutDirection
     | Padding of Padding
     | Gap of uint16
-    | ChildAlignmentX of LayoutAlignmentX
-    | ChildAlignmentY of LayoutAlignmentY
+    | ChildAlignmentX of AlignmentX
+    | ChildAlignmentY of AlignmentY
     | Sizing of Sizing
 and LayoutDirection
     = LeftToRight
     | TopToBottom
-and LayoutAlignmentX
+and AlignmentX
     = Left
     | Right
-    | Center
-and LayoutAlignmentY
+    | CenterX
+and AlignmentY
     = Top
     | Bottom
-    | Center
+    | CenterY
 
 let defaultToZero v =
     v
@@ -110,23 +110,7 @@ let percent size =
         | s when s < 0f -> 0f
         | _ -> size
 
-type SizingBuilder () =
-    member _.Yield _ : Sizing = 
-        { 
-            Width = Fit (0f, floatMax)
-            Height = Fit (0f, floatMax) 
-        }
-    member inline _.Run s : LayoutProps = Sizing s
 
-    [<CustomOperation("Width")>]
-    member inline _.Width (s: Sizing, sizingAxis) =
-        { s with Width = sizingAxis }
-
-    [<CustomOperation("Height")>]
-    member inline _.Height (s: Sizing, sizingAxis) =
-        { s with Height = sizingAxis }
-
-let size = SizingBuilder ()
 
 type LayoutConfig = 
     {
@@ -138,8 +122,8 @@ type LayoutConfig =
     } 
 and ChildAlignment =
     {
-        X: LayoutAlignmentX
-        Y: LayoutAlignmentY
+        X: AlignmentX
+        Y: AlignmentY
     }
 
 let defaultSize =
@@ -180,14 +164,18 @@ let buildLayoutConfig layout layoutProps =
             { l with ChildAlignment = { l.ChildAlignment with Y = cay } }
     ) layout 
 
-type BorderProps
-    = Left of BorderSide
-    | Right of BorderSide
-    | Top of BorderSide
-    | Bottom of BorderSide
-and BorderSide
-    = BorderColor of Color
-    | BorderWidth of uint16
+type BorderData =
+    {
+        LeftBorder: BorderSide
+        RightBorder: BorderSide
+        TopBorder: BorderSide
+        BottomBorder: BorderSide
+    }
+and BorderSide =
+    {
+        BorderColor: Color
+        BorderWidth: uint16
+    }
 
 type PointerState =
     {
@@ -210,7 +198,7 @@ type Attributes
     | Floating of FloatingAttributes list
     | Custom
     | Clip of vertical: bool * horizontal: bool
-    | Border of BorderProps list
+    | Borders of BorderData
     | OnHoverStyles of Attributes list
     | OnHover of (PointerState -> unit)
 and ImageId = string
@@ -222,13 +210,9 @@ type TextAttributes
     | HashStringContents of bool
     | LetterSpacing of uint16
     | LineHeight of uint16
-    | TextAlignment of TextAlignment
+    | TextAlignment of AlignmentX
     | WrapMode of WrapMode
     | TextColor of Color
-and TextAlignment
-    = Left
-    | Right
-    | Center
 and WrapMode
     = NoWrap
     | Newlines
@@ -285,30 +269,24 @@ type ContainerElementConfig =
         Id: string option;
         Layout: LayoutConfig;
         BackgroundColor: Color;
-        Borders: ContainerBorders;
+        Borders: BorderData;
         Floating: FloatingConfig option;
         OnHoverStyles: ContainerElementConfig option
         OnHover: (PointerState -> unit) option
     } 
-and ContainerBorders = 
+
+let emptyBorderSide =
     {
-        Left: ContainerBorderSide option;
-        Right: ContainerBorderSide option;
-        Top: ContainerBorderSide option;
-        Bottom: ContainerBorderSide option;
-    }
-and ContainerBorderSide = 
-    {
-        Color: Color;
-        Width: uint16;
+        BorderWidth = 0us;
+        BorderColor = Colors.Transparent;
     }
 
 let emptyBorders =
     {
-        Left = None;
-        Right = None;
-        Top = None;
-        Bottom = None;
+        LeftBorder = emptyBorderSide;
+        RightBorder = emptyBorderSide;
+        TopBorder = emptyBorderSide;
+        BottomBorder = emptyBorderSide;
     }
 
 let emptyContainerConfig = 
@@ -321,33 +299,6 @@ let emptyContainerConfig =
         OnHoverStyles = None
         OnHover = None
     }
-
-let handleBorderSide existing side =
-    match side with
-    | BorderWidth width ->
-        existing
-        |> Option.map (fun e -> { e with ContainerBorderSide.Width = width })
-        |> Option.defaultValue { Width = width; Color = Colors.Transparent }
-        |> Some
-    | BorderColor color ->
-        existing
-        |> Option.map (fun e -> { e with Color = color })
-        |> Option.defaultValue { Width = 0us; Color = color }
-        |> Some
-
-let handleBorderProps (props: BorderProps list) =
-    props
-    |> List.fold (fun b prop ->
-        match prop with
-        | BorderProps.Left side ->
-            { b with ContainerBorders.Left = handleBorderSide b.Left side }
-        | BorderProps.Right side ->
-            { b with Right = handleBorderSide b.Right side }
-        | BorderProps.Top side ->
-            { b with Top = handleBorderSide b.Top side }
-        | BorderProps.Bottom side ->
-            { b with Bottom = handleBorderSide b.Bottom side }
-    ) emptyBorders
 
 let handleFloatingAttributes attributes =
     attributes
@@ -382,8 +333,8 @@ let handleAttributes config attribute =
         { config with Layout = layout }
     | BackgroundColor color ->
         { config with BackgroundColor = color }
-    | Border borderProps ->
-        { config with Borders = handleBorderProps borderProps }
+    | Borders borderData ->
+        { config with Borders = borderData }
     | OnHover handler ->
         { config with OnHover = Some handler }
     | Floating floatingAtts ->
@@ -431,52 +382,17 @@ module attrs =
     let layout layoutConfigs =
         Layout layoutConfigs
     
+    let alignX (alignment: AlignmentX) =
+        ChildAlignmentX alignment
+
+    let alignY (alignment: AlignmentY) =
+        ChildAlignmentY alignment
+    
     let floating atts =
         Floating atts
     
     let backgroundColor color =
         BackgroundColor color
-    
-    let border width color =
-        Border [
-            BorderProps.Left <| BorderSide.BorderColor color
-            BorderProps.Left <| BorderSide.BorderWidth width
-            BorderProps.Right <| BorderSide.BorderColor color
-            BorderProps.Right <| BorderSide.BorderWidth width
-            BorderProps.Top <| BorderSide.BorderColor color
-            BorderProps.Top <| BorderSide.BorderWidth width
-            BorderProps.Bottom <| BorderSide.BorderColor color
-            BorderProps.Bottom <| BorderSide.BorderWidth width
-        ]
-    
-    let borders lst =
-        lst
-        |> List.collect (fun i -> i)
-        |> Border
-    
-    let borderLeft width color =
-        [
-            BorderProps.Left <| BorderSide.BorderColor color
-            BorderProps.Left <| BorderSide.BorderWidth width
-        ]
-
-    let borderRight width color =
-        [
-            BorderProps.Right <| BorderSide.BorderColor color
-            BorderProps.Right <| BorderSide.BorderWidth width
-        ]
-
-    let borderTop width color =
-        [
-            BorderProps.Top <| BorderSide.BorderColor color
-            BorderProps.Top <| BorderSide.BorderWidth width
-        ]
-
-    let borderBottom width color =
-        [
-            BorderProps.Bottom <| BorderSide.BorderColor color
-            BorderProps.Bottom <| BorderSide.BorderWidth width
-        ]
     
     let onHoverStyles atts =
         OnHoverStyles atts
@@ -489,3 +405,137 @@ module attrs =
     
     let fontColor color =
         TextColor color
+    
+    type BorderBuilder () =
+        member _.Yield _ : BorderData =
+            {
+                LeftBorder = emptyBorderSide;
+                TopBorder = emptyBorderSide;
+                RightBorder = emptyBorderSide;
+                BottomBorder = emptyBorderSide;
+            }
+        
+        member inline _.Run b : Attributes = Borders b
+
+        [<CustomOperation("All")>]
+        member inline _.All (b: BorderData, widthColor) =
+            let (width, color) = widthColor
+            let side = { BorderColor = color; BorderWidth = width }
+            {
+                LeftBorder = side;
+                TopBorder = side;
+                RightBorder = side;
+                BottomBorder = side;
+            }
+
+        [<CustomOperation("Left")>]
+        member inline _.Left (b: BorderData, widthColor) =
+            let (width, color) = widthColor
+            let side = { BorderColor = color; BorderWidth = width }
+            { b with
+                LeftBorder = side;
+            }
+
+        [<CustomOperation("Top")>]
+        member inline _.Top (b: BorderData, widthColor) =
+            let (width, color) = widthColor
+            let side = { BorderColor = color; BorderWidth = width }
+            { b with
+                TopBorder = side;
+            }
+
+        [<CustomOperation("Right")>]
+        member inline _.Right (b: BorderData, widthColor) =
+            let (width, color) = widthColor
+            let side = { BorderColor = color; BorderWidth = width }
+            { b with
+                RightBorder = side;
+            }
+
+        [<CustomOperation("Bottom")>]
+        member inline _.Bottom (b: BorderData, widthColor) =
+            let (width, color) = widthColor
+            let side = { BorderColor = color; BorderWidth = width }
+            { b with
+                BottomBorder = side;
+            }
+    
+    let border = BorderBuilder ()
+    
+    type SizingBuilder () =
+        member _.Yield _ : Sizing = 
+            { 
+                Width = Fit (0f, floatMax)
+                Height = Fit (0f, floatMax) 
+            }
+        member inline _.Run s : LayoutProps = Sizing s
+
+        [<CustomOperation("Width")>]
+        member inline _.Width (s: Sizing, sizingAxis) =
+            { s with Width = sizingAxis }
+
+        [<CustomOperation("Height")>]
+        member inline _.Height (s: Sizing, sizingAxis) =
+            { s with Height = sizingAxis }
+
+    let size = SizingBuilder ()
+
+    type PaddingBuilder () =
+        member _.Yield _ : Padding =
+            {
+                Left = 0us;
+                Top = 0us;
+                Right = 0us;
+                Bottom = 0us;
+            }
+        
+        member inline _.Run p : LayoutProps = Padding p
+
+        [<CustomOperation("All")>]
+        member inline _.All (p: Padding, value) =
+            {
+                Padding.Left = value;
+                Top = value;
+                Right = value;
+                Bottom = value;
+            }
+        
+        [<CustomOperation("X")>]
+        member inline _.X (p: Padding, value) =
+            { p with
+                Left = value;
+                Right = value;
+            }
+
+        [<CustomOperation("Y")>]
+        member inline _.Y (p: Padding, value) =
+            { p with
+                Top = value;
+                Bottom = value;
+            }
+
+        [<CustomOperation("Left")>]
+        member inline _.Left (p: Padding, value) =
+            { p with
+                Left = value;
+            }
+
+        [<CustomOperation("Top")>]
+        member inline _.Top (p: Padding, value) =
+            { p with
+                Top = value;
+            }
+
+        [<CustomOperation("Right")>]
+        member inline _.Right (p: Padding, value) =
+            { p with
+                Right = value;
+            }
+
+        [<CustomOperation("Bottom")>]
+        member inline _.Bottom (p: Padding, value) =
+            { p with
+                Bottom = value;
+            }
+
+    let pad = PaddingBuilder ()
