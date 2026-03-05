@@ -65,10 +65,13 @@ type Model =
     {
         SquareColor: string
         ModalState: ModalState
+        Hover: string list
     }
 
 type Message
     = ChangeSquareColor
+    | Hover of string
+    | ExitHover of string
     | OpenModal
     | CloseModal
 
@@ -122,7 +125,17 @@ let renderFlax isDebug storedFonts renderCommand =
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
-let buildFlax model (dispatch: Message -> PointerState -> unit ) =
+let onClick dispatch pointerState =
+    match pointerState.LeftButtonState with
+    | PressedThisFrame ->
+        dispatch ()
+    | _ ->
+        ()
+
+let onHover dispatch pointerState =
+    dispatch ()
+
+let buildFlax model (dispatch: Message -> unit -> unit ) =
     let sq =
         match model.SquareColor with
         | "white" -> Colors.White
@@ -131,27 +144,23 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
 
     flax [
         attrs.backgroundColor Colors.Gray
-        attrs.layout [ 
-                attrs.pad {
-                    All 10us
-                }
-                Gap 10us
-            ];
+        attrs.pad {
+            All 10us
+        }
+        attrs.gap 10us
     ] {
         flax [ 
             attrs.backgroundColor Colors.Blue; 
-            attrs.layout [ 
-                attrs.pad {
-                    All 10us
-                }
-                Gap 5us
-                attrs.size { 
-                    Width (fixedSize 200f)
-                    Height (fixedSize 200f)
-                }
-                attrs.alignY CenterY
-                attrs.alignX Right
-            ];
+            attrs.pad {
+                All 10us
+            }
+            attrs.gap 5us
+            attrs.size { 
+                Width (fixedSize 200f)
+                Height (fixedSize 200f)
+            }
+            attrs.alignY CenterY
+            attrs.alignX Right
         ] {
             flaxText [
                 attrs.fontColor Colors.White
@@ -161,70 +170,66 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
             ] "more text more text, here is a bunch more text"
             flax [
                 attrs.backgroundColor Colors.Red;
-                attrs.layout [ 
-                    attrs.size { 
-                        Width (fixedSize 20f)
-                        Height (fixedSize 20f)
-                    }
-                ];
+                attrs.size { 
+                    Width (fixedSize 20f)
+                    Height (fixedSize 20f)
+                }
             ]
         }
         flax [ 
             attrs.backgroundColor Colors.Red; 
-            attrs.layout [ 
-                Direction TopToBottom
-                attrs.pad {
-                    All 10us
-                }
-                Gap 10us
+            attrs.direction TopToBottom
+            attrs.pad { All 10us }
+            attrs.gap 10us
+            attrs.alignX CenterX
+            (if List.contains "red" model.Hover then 
                 attrs.size { 
-                    Width (fixedSize 200f)
-                    Height (fixedSize 350f)
+                    Width (fixedSize 250f) 
+                    Height (fixedSize 350f) 
+                } 
+            else 
+                attrs.size { 
+                    Width (fixedSize 200f) 
+                    Height (fixedSize 350f) 
                 }
-                attrs.alignX CenterX
-            ];
-            attrs.onHoverStyles [
-                attrs.layout [ 
-                    Padding { Left = 20us; Top = 20us; Right = 20us; Bottom = 20us}
-                ];
-            ]
+            )
+            attrs.onHover <| onHover (dispatch <| Hover "red")
+            attrs.onExit <| onHover (dispatch <| ExitHover "red")
         ] {
             flax [ 
                 attrs.backgroundColor Colors.White; 
-                attrs.layout [ 
-                    attrs.size { 
-                        Width (fixedSize 50f)
-                        Height (fixedSize 50f)
-                    }
-                ];
-                attrs.onHoverStyles [
-                    attrs.backgroundColor Colors.Pink;
-                    attrs.layout [
-                        attrs.size { 
-                            Width (fixedSize 75f)
-                            Height (fixedSize 75f)
-                        }
-                    ]
-                ]
+                attrs.size { 
+                    Width (fixedSize 50f)
+                    Height (fixedSize 50f)
+                }
+                yield! (
+                    if List.contains "pink" model.Hover then 
+                        [
+                            attrs.backgroundColor Colors.Pink;
+                            attrs.size { 
+                                Width (fixedSize 75f)
+                                Height (fixedSize 75f)
+                            }
+                        ] 
+                    else []
+                    )
+                attrs.onHover <| onHover (dispatch <| Hover "pink")
+                attrs.onExit <| onHover (dispatch <| ExitHover "pink")
             ]
             flax [ 
                 attrs.backgroundColor sq; 
-                attrs.layout [ 
-                    attrs.size { 
-                        Width (fixedSize 50f)
-                        Height (fixedSize 50f)
-                    }
-                ];
-                attrs.onHover <| dispatch ChangeSquareColor;
+                attrs.size { 
+                    Width (fixedSize 50f)
+                    Height (fixedSize 50f)
+                }
+                attrs.onHover <| onClick (dispatch ChangeSquareColor)
             ]
             flax [ 
                 attrs.backgroundColor Colors.White; 
-                attrs.layout [ 
-                    attrs.size { 
-                        Width (fixedSize 50f)
-                        Height (fixedSize 50f)
-                    }
-                ];
+                attrs.size { 
+                    Width (fixedSize 50f)
+                    Height (fixedSize 50f)
+                }
                 attrs.border {
                     Left (1us, Colors.Black)
                     Top (2us, Colors.Black)
@@ -233,9 +238,9 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
                 }
                 match model.ModalState with
                 | Closed ->
-                    attrs.onHover <| dispatch OpenModal
+                    attrs.onHover <| onClick (dispatch OpenModal)
                 | Open ->
-                    attrs.onHover <| dispatch CloseModal
+                    attrs.onHover <| onClick (dispatch CloseModal)
             ]
             flaxText [
                 attrs.fontColor Colors.White
@@ -243,9 +248,7 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
         }
 
         flax [
-            attrs.layout [
-                Direction TopToBottom
-            ]
+            attrs.direction TopToBottom
         ] {
             flaxText [
                 attrs.fontColor Colors.White
@@ -260,33 +263,25 @@ let buildFlax model (dispatch: Message -> PointerState -> unit ) =
         | Closed -> empty
         | Open ->
             flax [
-                attrs.layout [
-                    attrs.size {
-                        Width (percent 1f)
-                        Height (percent 1f)
-                    }
-                ]
+                attrs.size {
+                    Width (percent 1f)
+                    Height (percent 1f)
+                }
                 attrs.backgroundColor <| Colors.Custom 20 20 20 100
-                attrs.floating [
-                    AttachTo Root;
-                    CaptureMode Capture;
-                ]
-                attrs.onHover <| dispatch CloseModal
+                attrs.attachTo Root
+                attrs.captureMode Capture
+                attrs.onHover <| onClick (dispatch CloseModal)
             ]
             flax [
                 attrs.backgroundColor Colors.Pink
-                attrs.layout [
-                    attrs.size { 
-                        Width (fixedSize 250f)
-                        Height (fixedSize 250f)
-                    }
-                ]
-                attrs.floating [
-                    Offset <| Vector2 (75f, 25f)
-                    AttachTo Root;
-                    CaptureMode Capture;
-                    ZIndex 1s;
-                ]
+                attrs.size { 
+                    Width (fixedSize 250f)
+                    Height (fixedSize 250f)
+                }
+                attrs.offset <| vec 75f 25f
+                attrs.attachTo Root
+                attrs.captureMode Capture
+                attrs.ZIndex 1s
             ] {
                 flaxText [
                     attrs.fontColor Colors.White
@@ -345,7 +340,14 @@ let handleMessage state message =
     | OpenModal ->
         { state with ModalState = Open }
     | CloseModal ->
-        { state with ModalState = Closed }
+        { state with ModalState = Closed; Hover = [] }
+    | Hover name ->
+        { state with Hover = name :: state.Hover }
+    | ExitHover name ->
+        let hover' =
+            state.Hover 
+            |> List.where (fun h -> h <> name)
+        { state with Hover = hover' }
 
 let runRayLib () =
     Raylib.InitWindow (1000, 400, "Hello World")
@@ -367,6 +369,7 @@ let runRayLib () =
         { 
             SquareColor = "white";
             ModalState = Closed;
+            Hover = [];
         }
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
@@ -377,11 +380,9 @@ let runRayLib () =
 
         ec.SetPointerState currentPointerState
 
-        buildFlax state (fun message ps ->
-            match ps.LeftButtonState with
-            | PressedThisFrame ->
+        buildFlax state (fun message ->
+            fun () ->
                 state <- handleMessage state message
-            | _ -> ()
         )
         |> build ec (0f, 0f)
         |> List.iter (renderFlax false storedFonts)

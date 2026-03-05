@@ -20,6 +20,7 @@ type ElementContextState = {
     OpenElements: Element list;
     FontState: FontState;
     PointerState: PointerState;
+    PreviousPointerState: PointerState;
     PreviousLayout: RenderCommand list;
 }
 
@@ -670,6 +671,7 @@ type ElementContext (measureFont, pointerState) =
             SequenceNumber = 1
             FontState = initFontState measureFont
             PointerState = pointerState
+            PreviousPointerState = pointerState
             PreviousLayout = []
         }
 
@@ -678,16 +680,7 @@ type ElementContext (measureFont, pointerState) =
         | OpenElement elementConfig ->
             let id = constructElementId state elementConfig.Id
 
-            let isHover = checkIfHover state id
-            let config = 
-                match isHover with
-                | true ->
-                    elementConfig.OnHoverStyles
-                    |> Option.defaultValue elementConfig
-                | false ->
-                    elementConfig
-
-            let element = Element.element config id
+            let element = Element.element elementConfig id
 
             { state with
                 OpenElements = element :: state.OpenElements
@@ -696,7 +689,7 @@ type ElementContext (measureFont, pointerState) =
         | CloseElement ->
             closeOpenElement state
         | SetPointerState ps ->
-            { state with PointerState = ps }
+            { state with PointerState = ps; PreviousPointerState = state.PointerState }
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
@@ -712,38 +705,53 @@ type ElementContext (measureFont, pointerState) =
                 |> buildRenderCommands (x,y)
             
             layout
-            |> List.where (fun rc ->
-                checkInBox rc.BoundingBox finalState.PointerState.Position
-            )
             |> List.choose (fun rc ->
+                let isHovered = checkInBox rc.BoundingBox finalState.PointerState.Position
+                let wasHovered = checkInBox rc.BoundingBox finalState.PreviousPointerState.Position
+
+                let result = isHovered, wasHovered, rc
+                match isHovered, wasHovered with
+                | true, _ -> Some result
+                | false, true -> Some result
+                | _ -> None
+            )
+            |> List.choose (fun (isHovered, wasHovered, rc) ->
                 getElement finalState.Tree rc.Id
                 |> Option.bind (fun element ->
                     match element.ElementType with
                     | Container containerConfig ->
-                        (element, containerConfig)
+                        (isHovered, wasHovered, element, containerConfig)
                         |> Some
                     | _ -> None
                 )
             )
-            |> List.sortByDescending (fun (element, containerConfig) ->
+            |> List.sortByDescending (fun (_, _, element, containerConfig) ->
                 containerConfig.Floating
                 |> Option.map (fun f -> f.ZIndex)
                 |> Option.defaultValue 0s
             )
-            |> List.fold (fun handle (element, containerConfig) ->
-                match handle with
-                | false -> false
-                | true ->
-                    containerConfig.OnHover
-                    |> Option.iter (fun a -> a finalState.PointerState)
+            |> List.fold (fun handle (isHovered, wasHovered, element, containerConfig) ->
 
-                    containerConfig.Floating
-                    |> Option.map (fun floatingConfig ->
-                        match floatingConfig.CaptureMode with
-                        | Passthrough -> true
-                        | Capture -> false
-                    )
-                    |> Option.defaultValue true
+                match handle with
+                | false -> handle
+                | true ->
+                    if wasHovered && not isHovered then
+                        containerConfig.OnExit
+                        |> Option.iter (fun a -> a finalState.PointerState)
+
+                    match isHovered with
+                    | false -> handle
+                    | true ->
+                        containerConfig.OnHover
+                        |> Option.iter (fun a -> a finalState.PointerState)
+
+                        containerConfig.Floating
+                        |> Option.map (fun floatingConfig ->
+                            match floatingConfig.CaptureMode with
+                            | Passthrough -> true
+                            | Capture -> false
+                        )
+                        |> Option.defaultValue true
             ) true
             |> ignore
 
@@ -756,6 +764,7 @@ type ElementContext (measureFont, pointerState) =
                 SequenceNumber = 1
                 FontState = finalState.FontState
                 PointerState = finalState.PointerState
+                PreviousPointerState = finalState.PreviousPointerState
                 PreviousLayout = layout
             }
 

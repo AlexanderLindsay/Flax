@@ -6,33 +6,6 @@ open FontMeasurement
 
 let floatMax = System.Single.MaxValue
 
-type FloatingAttributes 
-    = Offset of Vector2
-    | Expand of Vector2
-    | ParentId of string
-    | ZIndex of int16
-    | AttachPointTarget of AttachPoint
-    | AttachPointElement of AttachPoint
-    | CaptureMode of PointerCaptureMode
-    | AttachTo of AttachTo
-and AttachPoint
-    = LeftTop
-    | LeftCenter
-    | LeftBottom
-    | CenterTop
-    | CenterCenter
-    | CenterBottom
-    | RightTop
-    | RightCenter
-    | RightBottom
-and PointerCaptureMode
-    = Capture
-    | Passthrough
-and AttachTo
-    = Parent
-    | ElementWithId
-    | Root
-
 type Padding =
     {
         Left: uint16
@@ -60,24 +33,8 @@ and SizingAxis
     | Fixed of float32
     | Percent of float32
 
-type LayoutProps
-    = Direction of LayoutDirection
-    | Padding of Padding
-    | Gap of uint16
-    | ChildAlignmentX of AlignmentX
-    | ChildAlignmentY of AlignmentY
-    | Sizing of Sizing
-and LayoutDirection
-    = LeftToRight
-    | TopToBottom
-and AlignmentX
-    = Left
-    | Right
-    | CenterX
-and AlignmentY
-    = Top
-    | Bottom
-    | CenterY
+let vec x y =
+    new Vector2 (x,y)
 
 let defaultToZero v =
     v
@@ -110,59 +67,11 @@ let percent size =
         | s when s < 0f -> 0f
         | _ -> size
 
-
-
-type LayoutConfig = 
-    {
-        Sizing: Sizing
-        Direction: LayoutDirection
-        Padding: Padding
-        Gap: uint16
-        ChildAlignment: ChildAlignment
-    } 
-and ChildAlignment =
-    {
-        X: AlignmentX
-        Y: AlignmentY
-    }
-
 let defaultSize =
     {
         Width = fit 0f floatMax
         Height = fit 0f floatMax
     }
-
-let emptyLayout =
-    {
-        Sizing = defaultSize
-        Direction = LeftToRight
-        Padding = {
-            Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
-        }
-        Gap = 0us
-        ChildAlignment = {
-            X = Left;
-            Y = Top;
-        }
-    }
-
-let buildLayoutConfig layout layoutProps =
-    layoutProps
-    |> List.fold (fun l prop-> 
-        match prop with
-        | Sizing size ->
-            { l with Sizing = size }
-        | Direction dr ->
-            { l with Direction = dr }
-        | Padding pad ->
-            { l with Padding = pad }
-        | Gap gap -> 
-            { l with Gap = gap }
-        | ChildAlignmentX cax ->
-            { l with ChildAlignment = { l.ChildAlignment with X = cax } }
-        | ChildAlignmentY cay ->
-            { l with ChildAlignment = { l.ChildAlignment with Y = cay } }
-    ) layout 
 
 type BorderData =
     {
@@ -191,17 +100,85 @@ and PointerButtonState
 
 type Attributes 
     = Id of string
-    | Layout of LayoutProps list
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
     | Image of ImageId * Vector2
-    | Floating of FloatingAttributes list
     | Custom
     | Clip of vertical: bool * horizontal: bool
     | Borders of BorderData
-    | OnHoverStyles of Attributes list
     | OnHover of (PointerState -> unit)
+    | OnExit of (PointerState -> unit)
+    | Direction of LayoutDirection
+    | Padding of Padding
+    | Gap of uint16
+    | ChildAlignmentX of AlignmentX
+    | ChildAlignmentY of AlignmentY
+    | Sizing of Sizing
+    | Offset of Vector2
+    | Expand of Vector2
+    | ParentId of string
+    | ZIndex of int16
+    | AttachPointTarget of AttachPoint
+    | AttachPointElement of AttachPoint
+    | CaptureMode of PointerCaptureMode
+    | AttachTo of AttachTo
+and LayoutDirection
+    = LeftToRight
+    | TopToBottom
+and AlignmentX
+    = Left
+    | Right
+    | CenterX
+and AlignmentY
+    = Top
+    | Bottom
+    | CenterY
 and ImageId = string
+and AttachPoint
+    = LeftTop
+    | LeftCenter
+    | LeftBottom
+    | CenterTop
+    | CenterCenter
+    | CenterBottom
+    | RightTop
+    | RightCenter
+    | RightBottom
+and PointerCaptureMode
+    = Capture
+    | Passthrough
+and AttachTo
+    = Parent
+    | ElementWithId
+    | Root
+
+type LayoutConfig = 
+    {
+        Sizing: Sizing
+        Direction: LayoutDirection
+        Padding: Padding
+        Gap: uint16
+        ChildAlignment: ChildAlignment
+    } 
+and ChildAlignment =
+    {
+        X: AlignmentX
+        Y: AlignmentY
+    }
+
+let emptyLayout =
+    {
+        Sizing = defaultSize
+        Direction = LeftToRight
+        Padding = {
+            Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+        }
+        Gap = 0us
+        ChildAlignment = {
+            X = Left;
+            Y = Top;
+        }
+    }
 
 type TextAttributes
     = Id of string
@@ -257,7 +234,7 @@ let emptyFloatingConfig =
         Offset = Vector2(0f,0f);
         Expand = Vector2(0f,0f);
         ParentId = "";
-        ZIndex = 0s;
+        ZIndex = 1s;
         AttachPointTarget = LeftTop;
         AttachPointElement = LeftTop;
         AttachTo = Root
@@ -271,8 +248,8 @@ type ContainerElementConfig =
         BackgroundColor: Color;
         Borders: BorderData;
         Floating: FloatingConfig option;
-        OnHoverStyles: ContainerElementConfig option
         OnHover: (PointerState -> unit) option
+        OnExit: (PointerState -> unit) option
     } 
 
 let emptyBorderSide =
@@ -296,71 +273,83 @@ let emptyContainerConfig =
         BackgroundColor = Colors.Transparent
         Borders = emptyBorders
         Floating = None
-        OnHoverStyles = None
         OnHover = None
+        OnExit = None
     }
 
-let handleFloatingAttributes attributes =
-    attributes
-    |> List.fold (fun config attribute ->
-        match attribute with
-        | ParentId parentId ->
-            { config with ParentId = parentId }
-        | Offset offset ->
-            { config with Offset = offset }
-        | Expand expand ->
-            { config with Expand = expand }
-        | ZIndex zindex ->
-            { config with ZIndex = zindex }
-        | AttachPointTarget target ->
-            { config with AttachPointTarget = target }
-        | AttachPointElement element ->
-            { config with AttachPointElement = element }
-        | AttachTo attachTo ->
-            { config with AttachTo = attachTo }
-        | CaptureMode mode ->
-            { config with CaptureMode = mode }
-    ) emptyFloatingConfig
+let updateLayout update config =
+    { config with Layout = update config.Layout }
+
+let updateFloating update config =
+    let floating' =
+        config.Floating
+        |> Option.map update
+        |> Option.defaultWith (fun () ->
+            emptyFloatingConfig
+            |> update
+        )
+        |> Some
+    { config with Floating = floating' }
 
 let handleAttributes config attribute =
     match attribute with
     | Attributes.Id idString ->
         { config with ContainerElementConfig.Id = Some idString }
-    | Layout props ->
-        let layout =
-            props
-            |> buildLayoutConfig config.Layout
-        { config with Layout = layout }
+    | Sizing size ->
+        config
+        |> updateLayout (fun l -> { l with Sizing = size })
+    | Direction dr ->
+        config
+        |> updateLayout (fun l -> { l with Direction = dr })
+    | Padding pad ->
+        config
+        |> updateLayout (fun l -> { l with Padding = pad })
+    | Gap gap -> 
+        config
+        |> updateLayout (fun l -> { l with Gap = gap })
+    | ChildAlignmentX cax ->
+        config
+        |> updateLayout (fun l -> { l with ChildAlignment = { l.ChildAlignment with X = cax } })
+    | ChildAlignmentY cay ->
+        config
+        |> updateLayout (fun l -> { l with ChildAlignment = { l.ChildAlignment with Y = cay } })
     | BackgroundColor color ->
         { config with BackgroundColor = color }
     | Borders borderData ->
         { config with Borders = borderData }
     | OnHover handler ->
         { config with OnHover = Some handler }
-    | Floating floatingAtts ->
-        { config with Floating = Some <| handleFloatingAttributes floatingAtts }
+    | OnExit handler ->
+        { config with OnExit = Some handler }
+    | ParentId parentId ->
+        config
+        |> updateFloating (fun f -> { f with ParentId = parentId })
+    | Offset offset ->
+        config
+        |> updateFloating (fun f -> { f with Offset = offset })
+    | Expand expand ->
+        config
+        |> updateFloating (fun f -> { f with Expand = expand })
+    | ZIndex zindex ->
+        config
+        |> updateFloating (fun f -> { f with ZIndex = zindex })
+    | AttachPointTarget target ->
+        config
+        |> updateFloating (fun f -> { f with AttachPointTarget = target })
+    | AttachPointElement element ->
+        config
+        |> updateFloating (fun f -> { f with AttachPointElement = element })
+    | AttachTo attachTo ->
+        config
+        |> updateFloating (fun f -> { f with AttachTo = attachTo })
+    | CaptureMode mode ->
+        config
+        |> updateFloating (fun f -> { f with CaptureMode = mode })
     | _ -> config
 
 let buildContainerConfig attributes =
-    let oha, cec = 
-        attributes
-        |> List.fold (fun (onHoverAtts, ec) attribute-> 
-            match attribute with
-            | OnHoverStyles atts ->
-                onHoverAtts @ atts, ec
-            | _ -> onHoverAtts, handleAttributes ec attribute
-        ) ([], emptyContainerConfig)
-    
-    match oha.Length with
-    | 0 -> cec
-    | _ ->
-        let onHoverConfig = 
-            oha
-            |> List.fold (fun ec attribute ->
-                handleAttributes ec attribute
-            ) cec
-        
-        { cec with OnHoverStyles = Some onHoverConfig }
+    attributes
+    |> List.fold handleAttributes emptyContainerConfig
 
 let buildTextConfig attributes =
     attributes
@@ -379,26 +368,50 @@ module attrs =
     let id str =
         Attributes.Id str
     
-    let layout layoutConfigs =
-        Layout layoutConfigs
-    
     let alignX (alignment: AlignmentX) =
         ChildAlignmentX alignment
 
     let alignY (alignment: AlignmentY) =
         ChildAlignmentY alignment
     
-    let floating atts =
-        Floating atts
+    let gap gap =
+        Gap gap
+    
+    let direction direction =
+        Direction direction
+    
+    let offset offset =
+        Offset offset
+
+    let expand expand =
+        Expand expand
+    
+    let attachTargetId targetId =
+        ParentId targetId
+
+    let ZIndex zindex =
+        ZIndex zindex
+    
+    let attachPointTarget attachPoint =
+        AttachPointTarget attachPoint
+
+    let attachPointElement attachPoint =
+        AttachPointElement attachPoint
+    
+    let captureMode mode =
+        CaptureMode mode
+    
+    let attachTo attach =
+        AttachTo attach
     
     let backgroundColor color =
         BackgroundColor color
     
-    let onHoverStyles atts =
-        OnHoverStyles atts
-    
     let onHover hoverHandler =
         OnHover hoverHandler
+
+    let onExit exitHandler =
+        OnExit exitHandler
     
     let fontId fontId =
         FontId fontId
@@ -468,7 +481,7 @@ module attrs =
                 Width = Fit (0f, floatMax)
                 Height = Fit (0f, floatMax) 
             }
-        member inline _.Run s : LayoutProps = Sizing s
+        member inline _.Run s : Attributes = Sizing s
 
         [<CustomOperation("Width")>]
         member inline _.Width (s: Sizing, sizingAxis) =
@@ -489,7 +502,7 @@ module attrs =
                 Bottom = 0us;
             }
         
-        member inline _.Run p : LayoutProps = Padding p
+        member inline _.Run p : Attributes = Padding p
 
         [<CustomOperation("All")>]
         member inline _.All (p: Padding, value) =
