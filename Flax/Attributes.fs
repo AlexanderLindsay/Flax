@@ -247,6 +247,7 @@ type ContainerElementConfig =
         Layout: LayoutConfig;
         BackgroundColor: Color;
         Borders: BorderData;
+        CornerRadius: CornerRadius;
         Floating: FloatingConfig option;
         OnHover: (PointerState -> unit) option
         OnExit: (PointerState -> unit) option
@@ -266,12 +267,21 @@ let emptyBorders =
         BottomBorder = emptyBorderSide;
     }
 
+let emptyCornerRadius =
+    {
+        TopLeft = 0f;
+        TopRight = 0f;
+        BottomRight = 0f;
+        BottomLeft = 0f;
+    }
+
 let emptyContainerConfig = 
     {
         Id = None;
         Layout = emptyLayout
         BackgroundColor = Colors.Transparent
         Borders = emptyBorders
+        CornerRadius = emptyCornerRadius
         Floating = None
         OnHover = None
         OnExit = None
@@ -317,6 +327,8 @@ let handleAttributes config attribute =
         { config with BackgroundColor = color }
     | Borders borderData ->
         { config with Borders = borderData }
+    | CornerRadius cr ->
+        { config with CornerRadius = cr }
     | OnHover handler ->
         { config with OnHover = Some handler }
     | OnExit handler ->
@@ -474,6 +486,52 @@ module attrs =
             }
     
     let border = BorderBuilder ()
+
+    type CornerRadiusBuilder () =
+        member _.Yield _ : CornerRadius =
+            {
+                TopLeft = 0f;
+                TopRight = 0f;
+                BottomRight = 0f;
+                BottomLeft = 0f;
+            }
+        
+        member inline _.Run cr : Attributes = CornerRadius cr
+
+        [<CustomOperation("All")>]
+        member inline _.All (_: CornerRadius, radius) =
+            {
+                TopLeft = radius;
+                TopRight = radius;
+                BottomRight = radius;
+                BottomLeft = radius;
+            }
+
+        [<CustomOperation("TopLeft")>]
+        member inline _.TopLeft (cr: CornerRadius, radius) =
+            { cr with
+                TopLeft = radius;
+            }
+
+        [<CustomOperation("TopRight")>]
+        member inline _.TopRight (cr: CornerRadius, radius) =
+            { cr with
+                TopRight = radius;
+            }
+
+        [<CustomOperation("BottomRight")>]
+        member inline _.BottomRight (cr: CornerRadius, radius) =
+            { cr with
+                BottomRight = radius;
+            }
+
+        [<CustomOperation("BottomLeft")>]
+        member inline _.BottomLeft (cr: CornerRadius, radius) =
+            { cr with
+                BottomLeft = radius;
+            }
+    
+    let cornerRadius = CornerRadiusBuilder ()
     
     type SizingBuilder () =
         member _.Yield _ : Sizing = 

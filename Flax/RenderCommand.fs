@@ -20,10 +20,16 @@ and BoundingBox = {
 and RenderCommandType
     = Rectangle of RectangleData
     | Text of TextData
+    | Border of RenderBorderData
 and RectangleData =
     {
         BackgroundColor: Color
+        CornerRadius: CornerRadius
+    }
+and RenderBorderData =
+    {
         Borders: BorderData
+        CornerRadius: CornerRadius
     }
 and TextData =
     {
@@ -98,10 +104,33 @@ let renderContainer renderChild (x,y) container element tree =
             ) (y + float32 padding.Top + extraSpace, [])
         let finalX = childX + float32 padding.Right
         let finalY = y
+
+        let borderId = 
+            element.ElementId.Name
+            |> Option.map (fun n -> n + "_border")
+            |> Option.defaultValue "_border"
+            |> Some
+
         finalX, finalY, [
             {
-                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = container.Borders }
+                RenderType = Rectangle { 
+                    BackgroundColor = container.BackgroundColor; 
+                    CornerRadius = container.CornerRadius;
+                }
                 Id = element.ElementId
+                BoundingBox = {
+                    X = x
+                    Y = y
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
+                }
+            };
+            {
+                RenderType = Border { 
+                    Borders = container.Borders;
+                    CornerRadius = container.CornerRadius;
+                }
+                Id = { element.ElementId with Name = borderId };
                 BoundingBox = {
                     X = x
                     Y = y
@@ -135,10 +164,33 @@ let renderContainer renderChild (x,y) container element tree =
             ) (x + float32 padding.Left + extraSpace, [])
         let finalX = x
         let finalY = childY + float32 padding.Bottom
+
+        let borderId = 
+            element.ElementId.Name
+            |> Option.map (fun n -> n + "_border")
+            |> Option.defaultValue "_border"
+            |> Some
+
         finalX, finalY, [
             {
-                RenderType = Rectangle { BackgroundColor = container.BackgroundColor; Borders = container.Borders }
+                RenderType = Rectangle { 
+                    BackgroundColor = container.BackgroundColor; 
+                    CornerRadius = container.CornerRadius;
+                }
                 Id = element.ElementId
+                BoundingBox = {
+                    X = x
+                    Y = y
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
+                }
+            };
+            {
+                RenderType = Border { 
+                    Borders = container.Borders;
+                    CornerRadius = container.CornerRadius;
+                }
+                Id = { element.ElementId with Name = borderId };
                 BoundingBox = {
                     X = x
                     Y = y

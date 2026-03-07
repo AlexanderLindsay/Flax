@@ -705,6 +705,12 @@ type ElementContext (measureFont, pointerState) =
                 |> buildRenderCommands (x,y)
             
             layout
+            |> List.where (fun rc ->
+                match rc.RenderType with
+                | Rectangle _ -> true
+                | Text _ -> false
+                | Border _ -> false
+            )
             |> List.choose (fun rc ->
                 let isHovered = checkInBox rc.BoundingBox finalState.PointerState.Position
                 let wasHovered = checkInBox rc.BoundingBox finalState.PreviousPointerState.Position

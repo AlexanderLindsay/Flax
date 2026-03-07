@@ -48,9 +48,6 @@ let getFont id store =
 let fromCBool cbool : bool =
     CBool.op_Implicit cbool
 
-let vector2 x y = 
-    Vector2 (x, y)
-
 let rectangle position size=
     Raylib_cs.Rectangle (position, size)
 
@@ -75,49 +72,96 @@ type Message
     | OpenModal
     | CloseModal
 
-let drawBorder startPos endPos (borderSide: BorderSide) =
-    if borderSide.BorderWidth > 0us && borderSide.BorderColor <> Colors.Transparent then
-        Raylib.DrawLineEx(startPos, endPos, float32 borderSide.BorderWidth, color borderSide.BorderColor)
+let drawBorders box borderData =
+    let border = borderData.Borders
+    let cornerRadius = borderData.CornerRadius
 
-let drawBorders box border =
-    let leftWidth = 
-        border.LeftBorder.BorderWidth / 2us
-        |> float32
+    // draw left border
+    if border.LeftBorder.BorderWidth > 0us && border.LeftBorder.BorderColor <> Colors.Transparent then
+        Raylib.DrawRectangle(
+            int box.X,
+            int <| box.Y + cornerRadius.TopLeft,
+            int border.LeftBorder.BorderWidth,
+            int <| box.Height - cornerRadius.TopLeft - cornerRadius.BottomLeft,
+            color border.LeftBorder.BorderColor)
+        
+    // draw top border
+    if border.TopBorder.BorderWidth > 0us && border.TopBorder.BorderColor <> Colors.Transparent then
+        Raylib.DrawRectangle(
+            int <| box.X + cornerRadius.TopLeft,
+            int <| box.Y,
+            int box.Width - int cornerRadius.TopLeft - int cornerRadius.TopRight,
+            int border.TopBorder.BorderWidth, 
+            color border.TopBorder.BorderColor)
 
-    let topWidth = 
-        border.TopBorder.BorderWidth / 2us
-        |> float32
+    // draw right border
+    if border.RightBorder.BorderWidth > 0us && border.RightBorder.BorderColor <> Colors.Transparent then
+        Raylib.DrawRectangle(
+            int <| box.X + box.Width - float32 border.RightBorder.BorderWidth,
+            int <| box.Y + cornerRadius.TopRight,
+            int border.RightBorder.BorderWidth,
+            int <| box.Height - cornerRadius.TopLeft - cornerRadius.BottomLeft,
+            color border.RightBorder.BorderColor)
 
-    let rightWidth = 
-        border.RightBorder.BorderWidth / 2us
-        |> float32
+    // draw bottom border
+    if border.BottomBorder.BorderWidth > 0us && border.BottomBorder.BorderColor <> Colors.Transparent then
+        Raylib.DrawRectangle(
+            int <| box.X + cornerRadius.BottomLeft,
+            int <| box.Y + box.Height - float32 border.BottomBorder.BorderWidth,
+            int box.Width - int cornerRadius.TopLeft - int cornerRadius.TopRight,
+            int border.BottomBorder.BorderWidth, 
+            color border.BottomBorder.BorderColor)
+        
+    //Top Left Corner
+    if cornerRadius.TopLeft > 0f then
+        Raylib.DrawRing(
+            vec (box.X + cornerRadius.TopLeft) (box.Y + cornerRadius.TopLeft),
+            cornerRadius.TopLeft - float32 border.TopBorder.BorderWidth,
+            cornerRadius.TopLeft,
+            180f, 270f, 10, color border.LeftBorder.BorderColor )
 
-    let bottomWidth = 
-        border.BottomBorder.BorderWidth / 2us
-        |> float32
+    //Top Right Corner
+    if cornerRadius.TopRight > 0f then
+        Raylib.DrawRing(
+            vec (box.X + box.Width - cornerRadius.TopRight) (box.Y + cornerRadius.TopRight),
+            cornerRadius.TopRight - float32 border.TopBorder.BorderWidth,
+            cornerRadius.TopRight,
+            270f, 360f, 10, color border.TopBorder.BorderColor )
 
-    let topLeft = vector2 (box.X - leftWidth) (box.Y - topWidth)
-    let topRight = vector2 (box.X + box.Width + rightWidth) (box.Y - topWidth)
-    let bottomLeft = vector2 (box.X - leftWidth) (box.Y + box.Height + bottomWidth)
-    let bottomRight = vector2 (box.X + box.Width + rightWidth) (box.Y + box.Height + bottomWidth)
+    //Bottom Right Corner
+    if cornerRadius.BottomRight > 0f then
+        Raylib.DrawRing(
+            vec (box.X + box.Width - cornerRadius.BottomRight) (box.Y + box.Height - cornerRadius.BottomRight),
+            cornerRadius.BottomRight - float32 border.BottomBorder.BorderWidth,
+            cornerRadius.BottomRight,
+            0.1f, 90f, 10, color border.RightBorder.BorderColor )
 
-    drawBorder topLeft bottomLeft border.LeftBorder
-    drawBorder topRight bottomRight border.RightBorder
-    drawBorder topLeft topRight border.TopBorder
-    drawBorder bottomLeft bottomRight border.BottomBorder
+    //Bottom Left Corner
+    if cornerRadius.BottomLeft > 0f then
+        Raylib.DrawRing(
+            vec (box.X + cornerRadius.BottomLeft) (box.Y + box.Height - cornerRadius.BottomLeft),
+            cornerRadius.BottomLeft - float32 border.BottomBorder.BorderWidth,
+            cornerRadius.BottomLeft,
+            90f, 180f, 10, color border.BottomBorder.BorderColor )
 
 let renderFlax isDebug storedFonts renderCommand =
     let box = renderCommand.BoundingBox
-    let position = vector2 box.X box.Y
-    let size = vector2 box.Width box.Height
+    let position = vec box.X box.Y
+    let size = vec box.Width box.Height
 
     match renderCommand.RenderType with
     | Rectangle data ->
         let rectangle = rectangle position size
         let color = color data.BackgroundColor
 
-        Raylib.DrawRectangleRec (rectangle, color) 
-        drawBorders box data.Borders
+        // will need to be made more complicated to support different corner radius values
+        if data.CornerRadius.TopLeft > 0f then
+            data.CornerRadius.TopLeft * 2f / min box.Height box.Width
+            |> fun radius -> Raylib.DrawRectangleRounded(rectangle, radius, 10, color)
+        else
+            Raylib.DrawRectangleRec (rectangle, color) 
+    | Border borderData ->
+        drawBorders box borderData
     | Text data ->
         let font = getFont data.FontId storedFonts
         Raylib.DrawTextEx (font.Font, data.Text, position,
@@ -141,7 +185,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         | "white" -> Colors.White
         | "blue" -> Colors.Blue
         | _ -> Colors.White
-
+    
     flax [
         attrs.backgroundColor Colors.Gray
         attrs.pad {
@@ -223,6 +267,12 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     Height (fixedSize 50f)
                 }
                 attrs.onHover <| onClick (dispatch ChangeSquareColor)
+                attrs.border {
+                    All (3us, Colors.Black)
+                }
+                attrs.cornerRadius {
+                    All 5f
+                }
             ]
             flax [ 
                 attrs.backgroundColor Colors.White; 
@@ -281,7 +331,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 attrs.offset <| vec 75f 25f
                 attrs.attachTo Root
                 attrs.captureMode Capture
-                attrs.ZIndex 1s
+                attrs.ZIndex 2s
             ] {
                 flaxText [
                     attrs.fontColor Colors.White
