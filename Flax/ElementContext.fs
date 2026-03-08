@@ -44,6 +44,7 @@ type ElementContextMessage
     | CloseElement
     | SetPointerState of PointerState
     | AddTextElement of TextElementConfig * string
+    | AddImageElement of ImageElementConfig
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
 
 let clamp minValue maxValue value =
@@ -112,6 +113,22 @@ let getLayout element =
         }
     | Container config ->
         config.Layout
+    | ImageElement img ->
+        {
+            Sizing = {
+                Width = fit img.Width img.Width
+                Height = fit img.Height img.Height
+            }
+            Direction = LeftToRight;
+            Padding = {
+                Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+            }
+            Gap = 0us;
+            ChildAlignment = {
+                X = AlignmentX.Left;
+                Y = AlignmentY.Top;
+            }
+        }
 
 type AxisMethods =
     {
@@ -171,7 +188,7 @@ let rec shrink axis tree sizeToDistribute resizableElements =
         let shrinkRemaining = sizeToDistribute - delta
         shrink axis tree' shrinkRemaining resizableElements'
 
-let rec grow axis tree sizeToDistribute resizableElements =
+let rec growElements axis tree sizeToDistribute resizableElements =
     match sizeToDistribute > epsilon && List.length resizableElements > 0 with
     | false ->
         tree, 0f, []
@@ -415,7 +432,7 @@ let growAndShrink axis tree =
                             | _ -> false
                         )
                         |> List.map (fun element -> element.ElementId)
-                    let (expandedTree, _, _) = grow axis finalTree sizeToDistribute elementsToGrow
+                    let (expandedTree, _, _) = growElements axis finalTree sizeToDistribute elementsToGrow
                     expandedTree
     ) tree
 
@@ -481,6 +498,7 @@ let wrapTextElements state =
             | Some element -> 
                 match element.ElementType with
                 | Container _ -> fs, currentTree
+                | ImageElement _ -> fs, currentTree
                 | TextElement textElement ->
                     let width = element.Dimensions.Width
                     let (fs', height, wrappedText) = wrapText fs textElement.FontId textElement.Text width
@@ -590,6 +608,7 @@ let closeContainer element (container: ContainerElementConfig) tree =
 let closeElement (element: Element) tree =
     match element.ElementType with
     | TextElement _ -> element
+    | ImageElement _ -> element
     | Container container ->
         closeContainer element container tree
 
@@ -646,6 +665,23 @@ let addTextElement (config: TextElementConfig) text state =
         }
     | _ -> state'
 
+let addImageElement (config: ImageElementConfig) state =
+    let id = constructElementId state config.Id
+
+    let imgElement = Element.image config id
+
+    let parent, _ = pop state.OpenElements
+    match parent with
+    | Some p ->
+        let tree' =
+            state.Tree
+            |> addChildElement p.ElementId imgElement
+        { state with
+            Tree = tree';
+            SequenceNumber = state.SequenceNumber + 1;
+        }
+    | _ -> state
+
 let checkIfHover state id =
     state.PreviousLayout
     |> List.tryFind (fun c -> c.Id = id)
@@ -693,6 +729,9 @@ type ElementContext (measureFont, pointerState) =
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
+        | AddImageElement (config: ImageElementConfig) ->
+            state
+            |> addImageElement config
         | GetElements ((x,y), channel) ->
             let mutable updatableState = state
             while updatableState.OpenElements.Length > 0 do
@@ -710,6 +749,7 @@ type ElementContext (measureFont, pointerState) =
                 | Rectangle _ -> true
                 | Text _ -> false
                 | Border _ -> false
+                | Image _ -> false
             )
             |> List.choose (fun rc ->
                 let isHovered = checkInBox rc.BoundingBox finalState.PointerState.Position
@@ -799,6 +839,9 @@ type ElementContext (measureFont, pointerState) =
     
     member _.TextElement textConfig text =
         agent.Post <| AddTextElement (textConfig, text)
+    
+    member _.ImageElement imageConfig =
+        agent.Post <| AddImageElement imageConfig
     
     member _.Close (x,y) =
         agent.PostAndReply ((fun channel -> GetElements ((x,y),channel)), -1)

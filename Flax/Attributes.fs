@@ -102,7 +102,7 @@ type Attributes
     = Id of string
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
-    | Image of ImageId * Vector2
+    | Image of ImageId
     | Custom
     | Clip of vertical: bool * horizontal: bool
     | Borders of BorderData
@@ -287,6 +287,32 @@ let emptyContainerConfig =
         OnExit = None
     }
 
+type ImageAttributes 
+    = Id of string
+    | ImageTint of Color
+    | CornerRadius of CornerRadius
+    | ImageSize of float32 * float32
+
+type ImageElementConfig =
+    {
+        Id: string option;
+        ImageTint: Color option;
+        CornerRadius: CornerRadius;
+        Width: float32;
+        Height: float32;
+        ImageId: ImageId;
+    } 
+
+let emptyImageConfig =
+    {
+        Id = None;
+        ImageTint = None;
+        CornerRadius = emptyCornerRadius;
+        Width = 0f;
+        Height = 0f;
+        ImageId = "";
+    }
+
 let updateLayout update config =
     { config with Layout = update config.Layout }
 
@@ -305,7 +331,7 @@ let handleAttributes config attribute =
     match attribute with
     | Attributes.Id idString ->
         { config with ContainerElementConfig.Id = Some idString }
-    | Sizing size ->
+    | Attributes.Sizing size ->
         config
         |> updateLayout (fun l -> { l with Sizing = size })
     | Direction dr ->
@@ -327,7 +353,7 @@ let handleAttributes config attribute =
         { config with BackgroundColor = color }
     | Borders borderData ->
         { config with Borders = borderData }
-    | CornerRadius cr ->
+    | Attributes.CornerRadius cr ->
         { config with CornerRadius = cr }
     | OnHover handler ->
         { config with OnHover = Some handler }
@@ -375,6 +401,22 @@ let buildTextConfig attributes =
             { tec with TextColor = color }
         | _ -> tec
     ) emptyTextConfig
+
+let buildImageConfig image attributes =
+    let config = { emptyImageConfig with ImageId = image }
+
+    attributes
+    |> List.fold (fun img attribute ->
+        match attribute with
+        | Id idString ->
+            { img with ImageElementConfig.Id = Some idString }
+        | ImageTint color ->
+            { img with ImageTint = Some color }
+        | CornerRadius cornerRadius ->
+            { img with CornerRadius = cornerRadius }
+        | ImageSize (width, height) ->
+            { img with Width = width; Height = height }
+    ) config
 
 module attrs = 
     let id str =
@@ -430,6 +472,9 @@ module attrs =
     
     let fontColor color =
         TextColor color
+    
+    let imageSize width height =
+        ImageSize (width, height)
     
     type BorderBuilder () =
         member _.Yield _ : BorderData =
@@ -487,7 +532,7 @@ module attrs =
     
     let border = BorderBuilder ()
 
-    type CornerRadiusBuilder () =
+    type CornerRadiusBuilder<'T> (toAttr: CornerRadius -> 'T) =
         member _.Yield _ : CornerRadius =
             {
                 TopLeft = 0f;
@@ -496,7 +541,7 @@ module attrs =
                 BottomLeft = 0f;
             }
         
-        member inline _.Run cr : Attributes = CornerRadius cr
+        member _.Run cr : 'T = toAttr cr
 
         [<CustomOperation("All")>]
         member inline _.All (_: CornerRadius, radius) =
@@ -531,7 +576,8 @@ module attrs =
                 BottomLeft = radius;
             }
     
-    let cornerRadius = CornerRadiusBuilder ()
+    let cornerRadius = CornerRadiusBuilder (fun cr -> Attributes.CornerRadius cr)
+    let cornerRadius_img = CornerRadiusBuilder (fun cr -> ImageAttributes.CornerRadius cr)
     
     type SizingBuilder () =
         member _.Yield _ : Sizing = 

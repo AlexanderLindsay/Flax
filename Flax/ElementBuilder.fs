@@ -49,6 +49,14 @@ let flaxText attrs text =
         ec.TextElement config text
     )
 
+let flaxImage attrs image =
+    let config =
+        attrs
+        |> buildImageConfig image
+    Node (fun ec ->
+        ec.ImageElement config
+    )
+
 let build (elementContext: ElementContext) (x,y) (node: Node) =
     node.Invoke elementContext
 

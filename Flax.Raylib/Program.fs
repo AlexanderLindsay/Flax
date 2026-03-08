@@ -15,10 +15,31 @@ type StoredFont = {
     Spacing: float32
 }
 
-type FontStore = {
-    Fonts: Map<string, StoredFont>
-    DefaultFont: StoredFont
+type StoredImage = {
+    Texture: Texture2D
 }
+
+type Store<'K, 'V> when 'K: comparison  = {
+    Values: Map<'K, 'V>;
+    DefaultValue: 'V
+}
+
+type FontStore = Store<string, StoredFont>
+type ImageStore = Store<ImageId, StoredImage>
+
+let buildStore defaultValue =
+    {
+        Values = Map.empty
+        DefaultValue = defaultValue
+    }
+
+let storeValue id value store =
+    { store with Values = Map.add id value store.Values }
+
+let retrieveValue id store =
+    store.Values
+    |> Map.tryFind id
+    |> Option.defaultValue store.DefaultValue
 
 let bundleFont font size spacing =
     {
@@ -27,23 +48,28 @@ let bundleFont font size spacing =
         Spacing = spacing
     }
 
-let buildFontStore defaultFont =
+let bundleImage texture =
     {
-        Fonts = Map.empty
-        DefaultFont = defaultFont
+        Texture = texture
     }
 
-let storeFont id font store =
-    let fonts = 
-        store.Fonts
-        |> Map.add id font
-    
-    { store with Fonts = fonts }
+let buildFontStore defaultFont : FontStore =
+    buildStore defaultFont
 
-let getFont id store =
-    store.Fonts
-    |> Map.tryFind id
-    |> Option.defaultValue store.DefaultFont
+let storeFont id font store : FontStore =
+    storeValue id font store
+
+let getFont id store : StoredFont =
+    retrieveValue id store
+
+let buildImageStore defaultImage : ImageStore =
+    buildStore defaultImage
+
+let storeImage id image store  : ImageStore=
+    storeValue id image store
+
+let getImage id store : StoredImage =
+    retrieveValue id store
 
 let fromCBool cbool : bool =
     CBool.op_Implicit cbool
@@ -144,7 +170,7 @@ let drawBorders box borderData =
             cornerRadius.BottomLeft,
             90f, 180f, 10, color border.BottomBorder.BorderColor )
 
-let renderFlax isDebug storedFonts renderCommand =
+let renderFlax isDebug storedFonts storedImages renderCommand =
     let box = renderCommand.BoundingBox
     let position = vec box.X box.Y
     let size = vec box.Width box.Height
@@ -166,6 +192,22 @@ let renderFlax isDebug storedFonts renderCommand =
         let font = getFont data.FontId storedFonts
         Raylib.DrawTextEx (font.Font, data.Text, position,
             font.Size, font.Spacing, color data.TextColor)
+    | Image img ->
+        let data = getImage img.ImageId storedImages
+        let texture = data.Texture
+        let source =
+            rectangle (vec 0f 0f) (vec <| float32 texture.Width <| float32 texture.Height)
+        
+        let dest =
+            rectangle (vec box.X box.Y) (vec box.Width box.Height)
+        
+        let origin = vec 0f 0f
+        
+        let tint =
+            img.ImageTint
+            |> Option.defaultValue (Colors.Custom 255 255 255 255)
+            |> color
+        Raylib.DrawTexturePro (texture, source, dest, origin, 0f, tint)
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
@@ -295,6 +337,9 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             flaxText [
                 attrs.fontColor Colors.White
             ] "some text"
+            flaxImage [
+                attrs.imageSize 50f 50f
+            ] "bird"
         }
 
         flax [
@@ -406,6 +451,14 @@ let runRayLib () =
     let storedFonts = 
         buildFontStore defaultFont
         |> storeFont "default" defaultFont
+    
+    let defaultImage = Raylib.LoadTexture("./images/purple checkers board.png")
+    let birdImage = Raylib.LoadTexture("./images/bird.png")
+    let storedImages =
+        defaultImage
+        |> bundleImage
+        |> buildImageStore
+        |> storeImage "bird" (bundleImage birdImage)
 
     let mutable currentPointerState = buildPointerState None
 
@@ -435,10 +488,15 @@ let runRayLib () =
                 state <- handleMessage state message
         )
         |> build ec (0f, 0f)
-        |> List.iter (renderFlax false storedFonts)
+        |> List.iter (renderFlax false storedFonts storedImages)
 
         Raylib.EndDrawing ()
     
+    storedImages.DefaultValue :: List.ofSeq storedImages.Values.Values
+    |> List.iter (fun image ->
+        Raylib.UnloadTexture(image.Texture)
+    )
+
     Raylib.CloseWindow ()
 
 [<EntryPoint>]

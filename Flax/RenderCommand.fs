@@ -21,6 +21,7 @@ and RenderCommandType
     = Rectangle of RectangleData
     | Text of TextData
     | Border of RenderBorderData
+    | Image of RenderImage
 and RectangleData =
     {
         BackgroundColor: Color
@@ -37,19 +38,34 @@ and TextData =
         FontId: string
         TextColor: Color
     }
+and RenderImage =
+    {
+        ImageId: ImageId
+        ImageTint: Color option
+        CornerRadius: CornerRadius
+    }
 
 let calculateExtraSpace container element tree =
     let useWidth =
         match container.Layout.Direction with
         | LeftToRight -> true
         | TopToBottom -> false
-
-    let contentWidth, contentHeight = 
+    
+    let children =
         tree
         |> getChildElementIds element.ElementId
         |> List.choose (fun id ->
             getElement tree id
         )
+    
+    let gapSize =
+        children
+        |> List.length
+        |> (fun l -> (l - 1) * int container.Layout.Gap)
+        |> float32
+
+    let contentWidth, contentHeight = 
+        children
         |> List.fold (fun (w,h) child ->
             if useWidth then
                 w + child.Dimensions.Width, max h child.Dimensions.Height
@@ -59,14 +75,14 @@ let calculateExtraSpace container element tree =
     
     match useWidth with
     | true ->
-        let es = (element.Dimensions.Width - (float32 container.Layout.Padding.Left + float32 container.Layout.Padding.Right) - contentWidth)
+        let es = (element.Dimensions.Width - (float32 container.Layout.Padding.Left + float32 container.Layout.Padding.Right) - contentWidth - gapSize)
         match container.Layout.ChildAlignment.X with
         | Left -> 0f
         | CenterX ->
             es / 2f
         | _ -> es
     | false ->
-        let es = (element.Dimensions.Height - (float32 container.Layout.Padding.Top + float32 container.Layout.Padding.Bottom) - contentHeight)
+        let es = (element.Dimensions.Height - (float32 container.Layout.Padding.Top + float32 container.Layout.Padding.Bottom) - contentHeight - gapSize)
         match container.Layout.ChildAlignment.Y with
         | Top -> 0f
         | CenterY ->
@@ -212,6 +228,19 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
         x, y, [
             {
                 RenderType = Text { Text = txt.Text; FontId = txt.FontId; TextColor = txt.TextColor }
+                Id = element.ElementId
+                BoundingBox = {
+                    X = x
+                    Y = y
+                    Width = element.Dimensions.Width
+                    Height = element.Dimensions.Height
+                }
+            }
+        ]
+    | ImageElement img ->
+        x, y, [
+            {
+                RenderType = Image { ImageId = img.ImageId; ImageTint = img.ImageTint; CornerRadius = img.CornerRadius }
                 Id = element.ElementId
                 BoundingBox = {
                     X = x

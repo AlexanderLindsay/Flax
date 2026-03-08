@@ -6,7 +6,7 @@
             "request": "launch",
             "preLaunchTask": "Build-Raylib",
             "program": "${workspaceFolder}/Flax.Raylib/bin/Debug/net8.0/Flax.Raylib.dll",
-            "cwd":"${workspaceFolder}",
+            "cwd":"${workspaceFolder}/Flax.Raylib/bin/Debug/net8.0/",
             "stopAtEntry": false,
             "console": "internalConsole"
         }

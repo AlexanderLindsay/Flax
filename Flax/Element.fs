@@ -9,6 +9,7 @@ type ElementId =
 and ElementType
     = Container of ContainerElementConfig
     | TextElement of TextElementConfig
+    | ImageElement of ImageElementConfig
 and ElementDimensions =
     {
         Width: float32
@@ -71,6 +72,18 @@ let text config text id width minWidth height =
             MinHeight = height;
         }
         ElementType = TextElement txt
+    }
+
+let image (config: ImageElementConfig) id =
+    {
+        ElementId = id;
+        Dimensions = {
+            Width = config.Width;
+            MinWidth = config.Width;
+            Height = config.Height;
+            MinHeight = config.Height;
+        };
+        ElementType = ImageElement config;
     }
 
 let createId sequenceNumber name =

@@ -17,4 +17,10 @@
     <ProjectReference Include="..\Flax\Flax.fsproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include=".\images\**\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
