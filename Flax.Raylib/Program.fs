@@ -170,6 +170,72 @@ let drawBorders box borderData =
             cornerRadius.BottomLeft,
             90f, 180f, 10, color border.BottomBorder.BorderColor )
 
+let DrawRectangle (box: BoundingBox) data =
+    let color = color data.BackgroundColor
+
+    let anyRoundedCorners =
+        ( data.CornerRadius.TopLeft
+        + data.CornerRadius.TopRight
+        + data.CornerRadius.BottomLeft
+        + data.CornerRadius.BottomRight
+        ) > 0f
+    
+    match anyRoundedCorners with
+    | true ->
+
+        //topleft corner (side, top, inner) offsets
+        let topLeftS = vec 0f data.CornerRadius.TopLeft
+        let topLeftT = vec data.CornerRadius.TopLeft 0f
+        let topLeftI = vec data.CornerRadius.TopLeft data.CornerRadius.TopLeft
+
+        //topright corner (side, inner) offsets
+        let topRightI = vec -data.CornerRadius.TopRight data.CornerRadius.TopRight
+
+        //botleft corner (inner) offsets
+        let botLeftI = vec data.CornerRadius.BottomLeft -data.CornerRadius.BottomLeft
+
+        //topright corner (inner) offsets
+        let botRightI = vec -data.CornerRadius.BottomRight -data.CornerRadius.BottomRight
+
+        //corners
+        let topLeft = vec box.X box.Y
+        let topRight = vec <| box.X + box.Width <| box.Y
+        let botLeft = vec box.X <| box.Y + box.Height
+        let botRight = vec <| box.X + box.Width <| box.Y + box.Height
+
+        // draw circles
+        Raylib.DrawCircleV (topLeft + topLeftI, data.CornerRadius.TopLeft, color)
+        Raylib.DrawCircleV (topRight + topRightI, data.CornerRadius.TopRight, color)
+        Raylib.DrawCircleV (botLeft + botLeftI, data.CornerRadius.BottomLeft, color)
+        Raylib.DrawCircleV (botRight + botRightI, data.CornerRadius.BottomRight, color)
+
+        //draw rects
+        let topRecHeight = max data.CornerRadius.TopLeft data.CornerRadius.TopRight
+        let botRecHeight = max data.CornerRadius.BottomLeft data.CornerRadius.BottomRight
+        let leftRecWidth = max data.CornerRadius.TopLeft data.CornerRadius.BottomLeft
+        let rightRecWidth = max data.CornerRadius.TopRight data.CornerRadius.BottomRight
+
+        let topRec = rectangle (topLeft + topLeftT) <| vec (box.Width - leftRecWidth - rightRecWidth) topRecHeight
+        Raylib.DrawRectangleRec (topRec, color)
+
+        let botRec = rectangle (botLeft + botLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) botRecHeight
+        Raylib.DrawRectangleRec (botRec, color)
+
+        let leftRec = rectangle (topLeft + topLeftS) <| vec leftRecWidth (box.Height - topRecHeight - botRecHeight)
+        Raylib.DrawRectangleRec (leftRec, color)
+
+        let rightRec = rectangle (topRight + topRightI) <| vec rightRecWidth (box.Height - topRecHeight - botRecHeight)
+        Raylib.DrawRectangleRec (rightRec, color)
+
+        let innerRec = rectangle (topLeft + topLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) (box.Height - topRecHeight - botRecHeight)
+        Raylib.DrawRectangleRec (innerRec, color)
+
+    | false ->
+        let position = vec box.X box.Y
+        let size = vec box.Width box.Height
+        let rectangle = rectangle position size
+        Raylib.DrawRectangleRec (rectangle, color) 
+
 let renderFlax isDebug storedFonts storedImages renderCommand =
     let box = renderCommand.BoundingBox
     let position = vec box.X box.Y
@@ -177,15 +243,7 @@ let renderFlax isDebug storedFonts storedImages renderCommand =
 
     match renderCommand.RenderType with
     | Rectangle data ->
-        let rectangle = rectangle position size
-        let color = color data.BackgroundColor
-
-        // will need to be made more complicated to support different corner radius values
-        if data.CornerRadius.TopLeft > 0f then
-            data.CornerRadius.TopLeft * 2f / min box.Height box.Width
-            |> fun radius -> Raylib.DrawRectangleRounded(rectangle, radius, 10, color)
-        else
-            Raylib.DrawRectangleRec (rectangle, color) 
+        DrawRectangle box data
     | Border borderData ->
         drawBorders box borderData
     | Text data ->
@@ -287,6 +345,9 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 attrs.size { 
                     Width (fixedSize 50f)
                     Height (fixedSize 50f)
+                }
+                attrs.cornerRadius {
+                    TopLeft 15f
                 }
                 yield! (
                     if List.contains "pink" model.Hover then 
