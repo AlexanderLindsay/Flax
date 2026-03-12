@@ -209,12 +209,13 @@ let DrawRectangle (box: BoundingBox) data =
         Raylib.DrawCircleV (botLeft + botLeftI, data.CornerRadius.BottomLeft, color)
         Raylib.DrawCircleV (botRight + botRightI, data.CornerRadius.BottomRight, color)
 
-        //draw rects
+        //rect widths and heights
         let topRecHeight = max data.CornerRadius.TopLeft data.CornerRadius.TopRight
         let botRecHeight = max data.CornerRadius.BottomLeft data.CornerRadius.BottomRight
         let leftRecWidth = max data.CornerRadius.TopLeft data.CornerRadius.BottomLeft
         let rightRecWidth = max data.CornerRadius.TopRight data.CornerRadius.BottomRight
 
+        //draw rects
         let topRec = rectangle (topLeft + topLeftT) <| vec (box.Width - leftRecWidth - rightRecWidth) topRecHeight
         Raylib.DrawRectangleRec (topRec, color)
 
@@ -227,7 +228,8 @@ let DrawRectangle (box: BoundingBox) data =
         let rightRec = rectangle (topRight + topRightI) <| vec rightRecWidth (box.Height - topRecHeight - botRecHeight)
         Raylib.DrawRectangleRec (rightRec, color)
 
-        let innerRec = rectangle (topLeft + topLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) (box.Height - topRecHeight - botRecHeight)
+        let innerRec = 
+            rectangle (topLeft + topLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) (box.Height - topRecHeight - botRecHeight)
         Raylib.DrawRectangleRec (innerRec, color)
 
     | false ->
