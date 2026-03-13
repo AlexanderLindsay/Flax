@@ -216,16 +216,24 @@ let DrawRectangle (box: BoundingBox) data =
         let rightRecWidth = max data.CornerRadius.TopRight data.CornerRadius.BottomRight
 
         //draw rects
-        let topRec = rectangle (topLeft + topLeftT) <| vec (box.Width - leftRecWidth - rightRecWidth) topRecHeight
+        let topRec = 
+            rectangle (topLeft + topLeftT) 
+            <| vec (box.Width - data.CornerRadius.TopLeft - data.CornerRadius.TopRight) topRecHeight
         Raylib.DrawRectangleRec (topRec, color)
 
-        let botRec = rectangle (botLeft + botLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) botRecHeight
+        let botRec = 
+            rectangle (botLeft + vec data.CornerRadius.BottomLeft -botRecHeight) 
+            <| vec (box.Width - data.CornerRadius.BottomLeft - data.CornerRadius.BottomRight) botRecHeight
         Raylib.DrawRectangleRec (botRec, color)
 
-        let leftRec = rectangle (topLeft + topLeftS) <| vec leftRecWidth (box.Height - topRecHeight - botRecHeight)
+        let leftRec = 
+            rectangle (topLeft + topLeftS) 
+            <| vec leftRecWidth (box.Height - data.CornerRadius.TopLeft - data.CornerRadius.BottomLeft)
         Raylib.DrawRectangleRec (leftRec, color)
 
-        let rightRec = rectangle (topRight + topRightI) <| vec rightRecWidth (box.Height - topRecHeight - botRecHeight)
+        let rightRec = 
+            rectangle (topRight + vec -rightRecWidth data.CornerRadius.TopRight) 
+            <| vec rightRecWidth (box.Height - data.CornerRadius.TopRight - data.CornerRadius.BottomRight)
         Raylib.DrawRectangleRec (rightRec, color)
 
         let innerRec = 
@@ -364,6 +372,19 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     )
                 attrs.onHover <| onHover (dispatch <| Hover "pink")
                 attrs.onExit <| onHover (dispatch <| ExitHover "pink")
+            ]
+            flax [ 
+                attrs.backgroundColor Colors.White; 
+                attrs.size { 
+                    Width (fixedSize 75f)
+                    Height (fixedSize 75f)
+                }
+                attrs.cornerRadius {
+                    TopLeft 15f
+                    TopRight 5f
+                    BottomLeft 8f
+                    BottomRight 10f
+                }
             ]
             flax [ 
                 attrs.backgroundColor sq; 
