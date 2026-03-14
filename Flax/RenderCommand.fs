@@ -1,9 +1,10 @@
 module Flax.RenderCommands
 
-open Flax.Attributes
 open Flax.Element
 open Flax.ColorModule
 open ElementTreeModule
+open Flax.Attributes.Model
+open Flax.Attributes.Configs
 
 type RenderCommand =
     {

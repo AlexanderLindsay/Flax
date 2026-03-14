@@ -2,12 +2,14 @@
 
 open System.Numerics
 open Raylib_cs
-open Flax.Attributes
+open Flax.Attributes.Model
+open Flax.Attributes.Setup
 open Flax.RenderCommands
 open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContext
 open Flax.FontMeasurement
+open Helpers
 
 type StoredFont = {
     Font: Raylib_cs.Font
@@ -317,10 +319,10 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             attrs.alignX Right
         ] {
             flaxText [
-                attrs.fontColor Colors.White
+                txt.fontColor Colors.White
             ] "Here is some text in a fixed sized box! lots of text, lots of text, lots of text"
             flaxText [
-                attrs.fontColor Colors.White
+                txt.fontColor Colors.White
             ] "more text more text, here is a bunch more text"
             flax [
                 attrs.backgroundColor Colors.Red;
@@ -419,10 +421,10 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     attrs.onHover <| onClick (dispatch CloseModal)
             ]
             flaxText [
-                attrs.fontColor Colors.White
+                txt.fontColor Colors.White
             ] "some text"
             flaxImage [
-                attrs.imageSize 50f 50f
+                img.imageSize 50f 50f
             ] "bird"
         }
 
@@ -430,11 +432,11 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             attrs.direction TopToBottom
         ] {
             flaxText [
-                attrs.fontColor Colors.White
+                txt.fontColor Colors.White
             ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
 
             flaxText [
-                attrs.fontColor Colors.White
+                txt.fontColor Colors.White
             ] <| sprintf "Modal State: %O" model.ModalState
         }
 
@@ -463,7 +465,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 attrs.ZIndex 2s
             ] {
                 flaxText [
-                    attrs.fontColor Colors.White
+                    txt.fontColor Colors.White
                 ] "Modal Text Test"
             }
     }

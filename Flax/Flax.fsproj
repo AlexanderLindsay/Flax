@@ -6,9 +6,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Helpers.fs" />
     <Compile Include="ColorModule.fs" />
     <Compile Include="FontMeasurement.fs" />
-    <Compile Include="Attributes.fs" />
+    <Compile Include="Attributes/Model.fs" />
+    <Compile Include="Attributes/Configs.fs" />
+    <Compile Include="Attributes/Builders.fs" />
+    <Compile Include="Attributes/Funcs.fs" />
+    <Compile Include="Attributes/attrs.fs" />
     <Compile Include="Element.fs" />
     <Compile Include="ElementTree.fs" />
     <Compile Include="RenderCommand.fs" />

@@ -1,0 +1,145 @@
+module Flax.Attributes.Configs
+open Model
+open Flax.ColorModule
+open System.Numerics
+open Flax.Helpers
+
+type LayoutConfig = 
+    {
+        Sizing: Sizing
+        Direction: LayoutDirection
+        Padding: Padding
+        Gap: uint16
+        ChildAlignment: ChildAlignment
+    } 
+and ChildAlignment =
+    {
+        X: AlignmentX
+        Y: AlignmentY
+    }
+
+type TextElementConfig =
+    {
+        Id: string option;
+        FontId: string;
+        Text: string;
+        TextColor: Color;
+        Width: float32;
+        MinWidth: float32;
+        Height: float32;
+    }
+
+type FloatingConfig =
+    {
+        Offset: Vector2;
+        Expand: Vector2
+        ParentId: string
+        ZIndex: int16
+        AttachPointTarget: AttachPoint
+        AttachPointElement: AttachPoint
+        AttachTo: AttachTo
+        CaptureMode: PointerCaptureMode
+    }
+
+type ContainerElementConfig =
+    {
+        Id: string option;
+        Layout: LayoutConfig;
+        BackgroundColor: Color;
+        Borders: BorderData;
+        CornerRadius: CornerRadius;
+        Floating: FloatingConfig option;
+        OnHover: (PointerState -> unit) option
+        OnExit: (PointerState -> unit) option
+    } 
+
+type ImageElementConfig =
+    {
+        Id: string option;
+        ImageTint: Color option;
+        CornerRadius: CornerRadius;
+        Width: float32;
+        Height: float32;
+        ImageId: ImageId;
+    } 
+
+let emptyTextConfig =
+    {
+        Id = None;
+        FontId = "default"
+        Text = ""
+        TextColor = Colors.Black
+        Width = 0f;
+        MinWidth = 0f;
+        Height = 0f;
+    }
+
+let emptyFloatingConfig =
+    {
+        Offset = vec 0f 0f;
+        Expand = vec 0f 0f;
+        ParentId = "";
+        ZIndex = 1s;
+        AttachPointTarget = LeftTop;
+        AttachPointElement = LeftTop;
+        AttachTo = Root
+        CaptureMode = Passthrough
+    }
+
+let emptyLayout =
+    {
+        Sizing = defaultSize
+        Direction = LeftToRight
+        Padding = {
+            Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+        }
+        Gap = 0us
+        ChildAlignment = {
+            X = Left;
+            Y = Top;
+        }
+    }
+
+let emptyBorderSide =
+    {
+        BorderWidth = 0us;
+        BorderColor = Colors.Transparent;
+    }
+
+let emptyBorders =
+    {
+        LeftBorder = emptyBorderSide;
+        RightBorder = emptyBorderSide;
+        TopBorder = emptyBorderSide;
+        BottomBorder = emptyBorderSide;
+    }
+
+let emptyCornerRadius =
+    {
+        TopLeft = 0f;
+        TopRight = 0f;
+        BottomRight = 0f;
+        BottomLeft = 0f;
+    }
+
+let emptyContainerConfig = 
+    {
+        Id = None;
+        Layout = emptyLayout
+        BackgroundColor = Colors.Transparent
+        Borders = emptyBorders
+        CornerRadius = emptyCornerRadius
+        Floating = None
+        OnHover = None
+        OnExit = None
+    }
+
+let emptyImageConfig =
+    {
+        Id = None;
+        ImageTint = None;
+        CornerRadius = emptyCornerRadius;
+        Width = 0f;
+        Height = 0f;
+        ImageId = "";
+    }

@@ -1,18 +1,13 @@
 module Flax.ElementContext
 
 open Element
-open Attributes
 open FontMeasurement
 open ElementTreeModule
 open RenderCommands
 open System.Numerics
-
-let epsilon = 0.01f
-let float_max = System.Single.MaxValue
-
-let withInEpsilon a b =
-    let diff = a - b
-    diff < epsilon && diff > -epsilon
+open Helpers
+open Flax.Attributes.Model
+open Flax.Attributes.Configs
 
 type ElementContextState = {
     SequenceNumber: int;
@@ -28,16 +23,6 @@ let checkInBox (box: BoundingBox) (position: Vector2) =
     let x = box.X <= position.X && (box.X + box.Width) >= position.X
     let y = box.Y <= position.Y && (box.Y + box.Height) >= position.Y
     x && y
-
-let pop =
-    function
-    | i :: l -> Some i, l
-    | [] -> None, []
-
-let peek =
-    function
-    | i :: _ -> Some i
-    | [] -> None
 
 type ElementContextMessage
     = OpenElement of ContainerElementConfig
@@ -208,7 +193,7 @@ let rec growElements axis tree sizeToDistribute resizableElements =
                     (smallest, second, second - smallest)
                 | _ ->
                     (smallest, secondSmallest, toAdd)
-            ) (float_max, float_max, sizeToDistribute)
+            ) (floatMax, floatMax, sizeToDistribute)
         
         let sizeToAdd' = min sizeToAdd (sizeToDistribute / float32 resizableElements.Length)
         let (tree', resizableElements', delta) = 

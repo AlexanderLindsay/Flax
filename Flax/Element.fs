@@ -1,5 +1,6 @@
 module Flax.Element
-open Attributes
+
+open Attributes.Configs
 
 type ElementId =
     {
