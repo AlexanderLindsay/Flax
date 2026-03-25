@@ -1,6 +1,6 @@
 module Flax.Attributes.Funcs
 
-open Model
+open Models
 open Configs
 
 let updateLayout update config =
@@ -73,6 +73,8 @@ let handleAttributes config attribute =
     | CaptureMode mode ->
         config
         |> updateFloating (fun f -> { f with CaptureMode = mode })
+    | Custom handler ->
+        { config with Custom = Some handler }
     | _ -> config
 
 let buildContainerConfig attributes =

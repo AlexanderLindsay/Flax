@@ -6,10 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Models.fs" />
     <Compile Include="Helpers.fs" />
     <Compile Include="ColorModule.fs" />
     <Compile Include="FontMeasurement.fs" />
-    <Compile Include="Attributes/Model.fs" />
+    <Compile Include="Attributes/Models.fs" />
     <Compile Include="Attributes/Configs.fs" />
     <Compile Include="Attributes/Builders.fs" />
     <Compile Include="Attributes/Funcs.fs" />

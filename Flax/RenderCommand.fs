@@ -1,9 +1,9 @@
 module Flax.RenderCommands
 
+open Flax.Models
 open Flax.Element
-open Flax.ColorModule
 open ElementTreeModule
-open Flax.Attributes.Model
+open Flax.Attributes.Models
 open Flax.Attributes.Configs
 
 type RenderCommand =
@@ -12,21 +12,20 @@ type RenderCommand =
         RenderType: RenderCommandType
         Id: ElementId
     }
-and BoundingBox = {
-    X: float32
-    Y: float32
-    Width: float32
-    Height: float32
-}
 and RenderCommandType
     = Rectangle of RectangleData
     | Text of TextData
     | Border of RenderBorderData
     | Image of RenderImage
+    | CustomDisplay of CustomData
 and RectangleData =
     {
         BackgroundColor: Color
         CornerRadius: CornerRadius
+    }
+and CustomData =
+    {
+        Handler: BoundingBox -> unit
     }
 and RenderBorderData =
     {
@@ -90,6 +89,43 @@ let calculateExtraSpace container element tree =
             es / 2f
         | _ -> es
 
+let containerToCommands id (container: ContainerElementConfig) box =
+    let borderId = 
+        id.Name
+        |> Option.map (fun n -> n + "_border")
+        |> Option.defaultValue "_border"
+        |> Some
+
+    let customId = 
+        id.Name
+        |> Option.map (fun n -> n + "_custom")
+        |> Option.defaultValue "_custom"
+        |> Some
+
+    [
+        {
+            RenderType = Rectangle { 
+                BackgroundColor = container.BackgroundColor; 
+                CornerRadius = container.CornerRadius;
+            }
+            Id = id
+            BoundingBox = box;
+        };
+        if container.Custom.IsSome then {
+            RenderType = CustomDisplay { Handler = container.Custom.Value }
+            Id = { id with Name = customId };
+            BoundingBox = box;
+        }
+        {
+            RenderType = Border { 
+                Borders = container.Borders;
+                CornerRadius = container.CornerRadius;
+            }
+            Id = { id with Name = borderId };
+            BoundingBox = box;
+        }
+    ]
+
 let renderContainer renderChild (x,y) container element tree =
     let layout = container.Layout
     let padding = layout.Padding
@@ -122,39 +158,16 @@ let renderContainer renderChild (x,y) container element tree =
         let finalX = childX + float32 padding.Right
         let finalY = y
 
-        let borderId = 
-            element.ElementId.Name
-            |> Option.map (fun n -> n + "_border")
-            |> Option.defaultValue "_border"
-            |> Some
+        let box = 
+            {
+                X = x
+                Y = y
+                Width = element.Dimensions.Width
+                Height = element.Dimensions.Height
+            }
 
         finalX, finalY, [
-            {
-                RenderType = Rectangle { 
-                    BackgroundColor = container.BackgroundColor; 
-                    CornerRadius = container.CornerRadius;
-                }
-                Id = element.ElementId
-                BoundingBox = {
-                    X = x
-                    Y = y
-                    Width = element.Dimensions.Width
-                    Height = element.Dimensions.Height
-                }
-            };
-            {
-                RenderType = Border { 
-                    Borders = container.Borders;
-                    CornerRadius = container.CornerRadius;
-                }
-                Id = { element.ElementId with Name = borderId };
-                BoundingBox = {
-                    X = x
-                    Y = y
-                    Width = element.Dimensions.Width
-                    Height = element.Dimensions.Height
-                }
-            }
+            yield! containerToCommands element.ElementId container box
             yield! renderChildren
         ]
     | LeftToRight ->
@@ -182,39 +195,16 @@ let renderContainer renderChild (x,y) container element tree =
         let finalX = x
         let finalY = childY + float32 padding.Bottom
 
-        let borderId = 
-            element.ElementId.Name
-            |> Option.map (fun n -> n + "_border")
-            |> Option.defaultValue "_border"
-            |> Some
+        let box = 
+            {
+                X = x
+                Y = y
+                Width = element.Dimensions.Width
+                Height = element.Dimensions.Height
+            }
 
         finalX, finalY, [
-            {
-                RenderType = Rectangle { 
-                    BackgroundColor = container.BackgroundColor; 
-                    CornerRadius = container.CornerRadius;
-                }
-                Id = element.ElementId
-                BoundingBox = {
-                    X = x
-                    Y = y
-                    Width = element.Dimensions.Width
-                    Height = element.Dimensions.Height
-                }
-            };
-            {
-                RenderType = Border { 
-                    Borders = container.Borders;
-                    CornerRadius = container.CornerRadius;
-                }
-                Id = { element.ElementId with Name = borderId };
-                BoundingBox = {
-                    X = x
-                    Y = y
-                    Width = element.Dimensions.Width
-                    Height = element.Dimensions.Height
-                }
-            }
+            yield! containerToCommands element.ElementId container box
             yield! renderChildren
         ]
 

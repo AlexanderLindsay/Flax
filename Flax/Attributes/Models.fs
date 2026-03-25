@@ -1,7 +1,7 @@
-module Flax.Attributes.Model
+module Flax.Attributes.Models
 
+open Flax.Models
 open Flax.FontMeasurement
-open Flax.ColorModule
 open System.Numerics
 open Flax.Helpers
 
@@ -61,7 +61,7 @@ type Attributes
     = Id of string
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
-    | Custom
+    | Custom of (BoundingBox -> unit)
     | Clip of vertical: bool * horizontal: bool
     | Borders of BorderData
     | OnHover of (PointerState -> unit)

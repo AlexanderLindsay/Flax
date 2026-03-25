@@ -1,6 +1,6 @@
 module Flax.Attributes.Builders
 
-open Model
+open Models
 open Configs
 open Flax.Helpers
 

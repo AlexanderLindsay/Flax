@@ -1,5 +1,7 @@
 module Flax.Attributes.Configs
-open Model
+
+open Models
+open Flax.Models
 open Flax.ColorModule
 open System.Numerics
 open Flax.Helpers
@@ -49,8 +51,9 @@ type ContainerElementConfig =
         Borders: BorderData;
         CornerRadius: CornerRadius;
         Floating: FloatingConfig option;
-        OnHover: (PointerState -> unit) option
-        OnExit: (PointerState -> unit) option
+        Custom: (BoundingBox -> unit) option;
+        OnHover: (PointerState -> unit) option;
+        OnExit: (PointerState -> unit) option;
     } 
 
 type ImageElementConfig =
@@ -125,13 +128,14 @@ let emptyCornerRadius =
 let emptyContainerConfig = 
     {
         Id = None;
-        Layout = emptyLayout
-        BackgroundColor = Colors.Transparent
-        Borders = emptyBorders
-        CornerRadius = emptyCornerRadius
-        Floating = None
-        OnHover = None
-        OnExit = None
+        Layout = emptyLayout;
+        BackgroundColor = Colors.Transparent;
+        Borders = emptyBorders;
+        CornerRadius = emptyCornerRadius;
+        Custom = None;
+        Floating = None;
+        OnHover = None;
+        OnExit = None;
     }
 
 let emptyImageConfig =

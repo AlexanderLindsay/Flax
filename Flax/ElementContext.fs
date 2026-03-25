@@ -1,12 +1,13 @@
 module Flax.ElementContext
 
+open Models
 open Element
 open FontMeasurement
 open ElementTreeModule
 open RenderCommands
 open System.Numerics
 open Helpers
-open Flax.Attributes.Model
+open Flax.Attributes.Models
 open Flax.Attributes.Configs
 
 type ElementContextState = {
@@ -19,11 +20,6 @@ type ElementContextState = {
     PreviousLayout: RenderCommand list;
 }
 
-let checkInBox (box: BoundingBox) (position: Vector2) =
-    let x = box.X <= position.X && (box.X + box.Width) >= position.X
-    let y = box.Y <= position.Y && (box.Y + box.Height) >= position.Y
-    x && y
-
 type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
@@ -31,10 +27,6 @@ type ElementContextMessage
     | AddTextElement of TextElementConfig * string
     | AddImageElement of ImageElementConfig
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
-
-let clamp minValue maxValue value =
-    max minValue value
-    |> min maxValue
 
 let clampSize axis size =
     match axis with
@@ -735,6 +727,7 @@ type ElementContext (measureFont, pointerState) =
                 | Text _ -> false
                 | Border _ -> false
                 | Image _ -> false
+                | CustomDisplay _ -> false
             )
             |> List.choose (fun rc ->
                 let isHovered = checkInBox rc.BoundingBox finalState.PointerState.Position

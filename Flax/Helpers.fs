@@ -1,4 +1,6 @@
 module Flax.Helpers
+
+open Flax.Models
 open System.Numerics
 
 let floatMax = System.Single.MaxValue
@@ -32,3 +34,8 @@ let peek =
 let clamp minValue maxValue value =
     max minValue value
     |> min maxValue
+
+let checkInBox (box: BoundingBox) (position: Vector2) =
+    let x = box.X <= position.X && (box.X + box.Width) >= position.X
+    let y = box.Y <= position.Y && (box.Y + box.Height) >= position.Y
+    x && y

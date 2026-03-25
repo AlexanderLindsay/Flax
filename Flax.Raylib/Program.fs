@@ -2,14 +2,15 @@
 
 open System.Numerics
 open Raylib_cs
-open Flax.Attributes.Model
+open Flax.Models
+open Flax.Helpers
+open Flax.Attributes.Models
 open Flax.Attributes.Setup
 open Flax.RenderCommands
 open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContext
 open Flax.FontMeasurement
-open Helpers
 
 type StoredFont = {
     Font: Raylib_cs.Font
@@ -278,6 +279,8 @@ let renderFlax isDebug storedFonts storedImages renderCommand =
             |> Option.defaultValue (Colors.Custom 255 255 255 255)
             |> color
         Raylib.DrawTexturePro (texture, source, dest, origin, 0f, tint)
+    | CustomDisplay data ->
+        data.Handler box
     
     if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 

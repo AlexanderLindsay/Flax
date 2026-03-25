@@ -1,6 +1,6 @@
 module Flax.Attributes.Setup
 
-open Flax.Attributes.Model
+open Flax.Attributes.Models
 open Flax.Attributes.Builders
 
 module attrs =
@@ -51,6 +51,9 @@ module attrs =
 
     let onExit exitHandler =
         OnExit exitHandler
+    
+    let custom handler =
+        Custom handler
     
     let border = BorderBuilder ()
 
