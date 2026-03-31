@@ -87,6 +87,7 @@ let getLayout element =
                 X = AlignmentX.Left;
                 Y = AlignmentY.Top;
             }
+            AspectRatio = 0f
         }
     | Container config ->
         config.Layout
@@ -105,6 +106,7 @@ let getLayout element =
                 X = AlignmentX.Left;
                 Y = AlignmentY.Top;
             }
+            AspectRatio = 0f
         }
 
 type AxisMethods =
@@ -490,6 +492,90 @@ let wrapTextElements state =
     
     { state with Tree = tree; FontState = fontState }
 
+let updateHeightsPerAspectRatio tree =
+    tree
+    |> breadthFirstSearch
+    |> Seq.fold (fun currentTree elementId ->
+        match getElement currentTree elementId with
+        | None -> currentTree
+        | Some element ->
+            let layout = getLayout element
+            match layout.AspectRatio with
+            | 0f -> currentTree
+            | r ->
+                let height = (1f / r) * element.Dimensions.Width
+                currentTree
+                |> updateElement elementId (fun t e ->
+                    { e with Dimensions.Height = height }
+                )
+    ) tree
+
+let updateWidthsPerAspectRatio tree =
+    tree
+    |> breadthFirstSearch
+    |> Seq.fold (fun currentTree elementId ->
+        match getElement currentTree elementId with
+        | None -> currentTree
+        | Some element ->
+            let layout = getLayout element
+            match layout.AspectRatio with
+            | 0f -> currentTree
+            | r ->
+                let width = r * element.Dimensions.Height
+                currentTree
+                |> updateElement elementId (fun t e ->
+                    { e with Dimensions.Width = width }
+                )
+    ) tree
+
+let propagateHeightsUpwards tree =
+    tree
+    |> depthFirstSearch
+    |> Seq.fold (fun currentTree elementId ->
+        match getElement currentTree elementId with
+        | None -> currentTree
+        | Some element ->
+            let layout = getLayout element
+            match layout.Direction with
+            | LeftToRight ->
+                let maxChildHeight = 
+                    getChildElementIds elementId tree
+                    |> Seq.choose (fun childId ->
+                        getElement currentTree childId
+                    )
+                    |> Seq.map (fun childElement ->
+                        let childLayout = getLayout childElement
+                        float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                    )
+                    |> Seq.max
+                currentTree
+                |> updateElement elementId (fun t e ->
+                    { e with Dimensions.Height = max maxChildHeight e.Dimensions.Height }
+                )
+            | TopToBottom ->
+                let children = 
+                    getChildElementIds elementId tree
+                let childHeights = 
+                    children
+                    |> Seq.choose (fun childId ->
+                        getElement currentTree childId
+                    )
+                    |> Seq.map (fun childElement ->
+                        let childLayout = getLayout childElement
+                        float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                    )
+                    |> Seq.sum
+                let gapSize =
+                    children
+                    |> Seq.length
+                    |> max 0
+                    |> fun c -> float32 c * float32 layout.Gap
+                currentTree
+                |> updateElement elementId (fun t e ->
+                    { e with Dimensions.Height = childHeights + e.Dimensions.Height + gapSize }
+                )
+    ) tree
+
 let updateTree updater state =
     let tree = updater state.Tree
     { state with Tree = tree }
@@ -503,10 +589,10 @@ let finalize state =
     state
     |> updateTree growAndShrinkXAxis
     |> wrapTextElements
-    //aspect ratios
-    //text wrapping propagation of heights
+    |> updateTree updateHeightsPerAspectRatio
+    |> updateTree propagateHeightsUpwards
     |> updateTree growAndShrinkYAxis
-    //aspect rations again
+    |> updateTree updateWidthsPerAspectRatio
 
 let findDimensionsFromChildElements layout children topBottomPadding leftRightPadding =
     match layout.Direction with

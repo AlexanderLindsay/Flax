@@ -80,6 +80,7 @@ type Attributes
     | AttachPointElement of AttachPoint
     | CaptureMode of PointerCaptureMode
     | AttachTo of AttachTo
+    | AspectRatio of float32
 and LayoutDirection
     = LeftToRight
     | TopToBottom

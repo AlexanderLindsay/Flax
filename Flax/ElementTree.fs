@@ -83,9 +83,11 @@ let updateElement elementId update tree =
             tree.Nodes
             |> Map.change elementId (Option.map (update tree))
     }
+    
+let tap func arg = func arg; arg
 
 // https://red-green-rewrite.github.io/2018/03/10/Saving-New-York-with-F-Bloxorz-and-John-McClane/
-let rec breadthFirstSearch tree =
+let breadthFirstSearch tree =
     let queue = Queue [tree.Root]
     let visited = HashSet()
 
@@ -109,3 +111,26 @@ let rec breadthFirstSearch tree =
             |> Seq.filter test
             |> Seq.iter enqueue
     }
+
+let rec dfs_traverse mark test fanout node =
+
+    seq {
+        match node |> test with
+        | false ->
+            yield node |> tap mark
+            yield! node |> fanout |> Seq.collect (dfs_traverse mark test fanout)
+        | _ -> ()
+    }
+
+let depthFirstSearch tree =
+    let visited = HashSet()
+
+    let toId (elementId: ElementId) = elementId
+
+    let fanout (elementId: ElementId) = 
+        getChildElementIds elementId tree
+        |> Seq.ofList
+    let mark = toId >> visited.Add >> ignore
+    let test = toId >> visited.Contains >> not
+
+    dfs_traverse mark test fanout tree.Root

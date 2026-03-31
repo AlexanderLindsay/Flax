@@ -39,6 +39,9 @@ let handleAttributes config attribute =
     | ChildAlignmentY cay ->
         config
         |> updateLayout (fun l -> { l with ChildAlignment = { l.ChildAlignment with Y = cay } })
+    | AspectRatio ratio ->
+        config
+        |> updateLayout (fun l -> { l with AspectRatio = ratio })
     | BackgroundColor color ->
         { config with BackgroundColor = color }
     | Borders borderData ->

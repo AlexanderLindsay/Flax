@@ -16,6 +16,9 @@ module attrs =
     let gap gap =
         Gap gap
     
+    let aspectRatio ratio =
+        AspectRatio ratio
+    
     let direction direction =
         Direction direction
     

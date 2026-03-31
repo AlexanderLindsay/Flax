@@ -13,6 +13,7 @@ type LayoutConfig =
         Padding: Padding
         Gap: uint16
         ChildAlignment: ChildAlignment
+        AspectRatio: float32
     } 
 and ChildAlignment =
     {
@@ -101,6 +102,7 @@ let emptyLayout =
             X = Left;
             Y = Top;
         }
+        AspectRatio = 0f
     }
 
 let emptyBorderSide =
