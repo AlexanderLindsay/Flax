@@ -1,12 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Program.fs" />
+    <Compile Include="Flax.Raylib.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,12 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Flax\Flax.fsproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include=".\images\**\*.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
 </Project>

@@ -4,9 +4,9 @@
             "name": "Run Raylib",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "Build-Raylib",
-            "program": "${workspaceFolder}/Flax.Raylib/bin/Debug/net8.0/Flax.Raylib.dll",
-            "cwd":"${workspaceFolder}/Flax.Raylib/bin/Debug/net8.0/",
+            "preLaunchTask": "Build-Raylib-Test",
+            "program": "${workspaceFolder}/Flax.Raylib.Test/bin/Debug/net10.0/Flax.Raylib.Test.dll",
+            "cwd":"${workspaceFolder}/Flax.Raylib.Test/bin/Debug/net10.0/",
             "stopAtEntry": false,
             "console": "internalConsole"
         }
