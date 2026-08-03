@@ -12,7 +12,7 @@
             },
             "label": "Build-Flax",
             "detail": "Build the Flax.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}\\Flax\\Flax.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Flax/Flax.fsproj"
         },
         {
             "type": "shell",
@@ -25,7 +25,7 @@
             },
             "label": "Build-Raylib",
             "detail": "Build the Flax.Raylib.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}\\Flax.Raylib\\Flax.Raylib.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Flax.Raylib/Flax.Raylib.fsproj"
         },
         {
             "type": "shell",
@@ -38,7 +38,7 @@
             },
             "label": "Build-Raylib-Test",
             "detail": "Build the Flax.Raylib.Test.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}\\Flax.Raylib.Test\\Flax.Raylib.Test.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Flax.Raylib.Test/Flax.Raylib.Test.fsproj"
         },
     ]
 }
