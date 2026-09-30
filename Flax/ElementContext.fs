@@ -1,14 +1,16 @@
 module Flax.ElementContext
 
-open Models
 open Element
 open FontMeasurement
 open ElementTreeModule
 open RenderCommands
-open System.Numerics
 open Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
+open DebugModule
+open Flax.Attributes.Setup
+
+let DEBUG_WIDTH = 400f
 
 type ElementContextState = {
     SequenceNumber: int;
@@ -18,6 +20,9 @@ type ElementContextState = {
     PointerState: PointerState;
     PreviousPointerState: PointerState;
     PreviousLayout: RenderCommand list;
+    DebugState: DebugModel;
+    Width: float32;
+    Height: float32;
 }
 
 type ElementContextMessage
@@ -27,6 +32,8 @@ type ElementContextMessage
     | AddTextElement of TextElementConfig * string
     | AddImageElement of ImageElementConfig
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
+    | InitRoot of bool
+    | DebugUpdate of DebugMessage
 
 let clampSize axis size =
     match axis with
@@ -643,7 +650,7 @@ let getPercentageOrGrow axis parentSize =
 
 // distribute width or height depending on layout
 // clamp values
-let closeContainer element (container: ContainerElementConfig) tree =
+let closeContainer (element: Element) (container: ContainerElementConfig) tree =
     let layout = container.Layout
     let leftRightPadding = float32 <| layout.Padding.Left + layout.Padding.Right
     let topBottomPadding = float32 <| layout.Padding.Top + layout.Padding.Bottom
@@ -753,29 +760,75 @@ let checkIfHover state id =
     )
     |> Option.defaultValue false
 
-let createRoot () =
+let setWidth width elementConfig =
+    { elementConfig with Layout.Sizing.Width = Fixed width }
+
+let setHeight height elementConfig =
+    { elementConfig with Layout.Sizing.Height = Fixed height }
+
+let createRoot width height =
     let rootId = createId 0 <| Some "root"
-    let root = element emptyContainerConfig rootId
+    let rootConfig =
+        emptyContainerConfig
+        |> setWidth width
+        |> setHeight height
+
+    let root = element rootConfig rootId
     root
 
-type ElementContext (measureFont, pointerState) =
+let handleDebugMessage message (state: ElementContextState)  =
+    let debugState = updateDebugModel message state.DebugState
+    { state with DebugState = debugState }
 
-    static let initElementContext measureFont pointerState =
-        let rootId = createId 0 <| Some "root"
-        let root = element emptyContainerConfig rootId
+let createDebugSidebar (state: ElementContextState) =
+    match state.DebugState.ShowDebug with
+    | true ->
+        let debugSidebarId = createId state.SequenceNumber <| Some "debug_sidebar"
 
+        let sidebarConfig = 
+            [
+                attrs.size {
+                    Width (Fixed DEBUG_WIDTH)
+                    Height (Fixed state.Height)
+                }
+                attrs.backgroundColor DebugColors.[0]
+            ]
+            |> Attributes.Funcs.buildContainerConfig 
+        let sidebar = 
+            closeElement (Element.element sidebarConfig debugSidebarId) state.Tree
+        let tree = 
+            createTree sidebar
+        Some tree
+    | false ->
+        None
+
+type ElementContext (measureFont, pointerState, width, height) =
+
+    static let initElementContext measureFont pointerState width height=
         {
-            Tree = createTree root
-            OpenElements = [root]
-            SequenceNumber = 1
+            Tree = emptyTree
+            OpenElements = []
+            SequenceNumber = 0
             FontState = initFontState measureFont
             PointerState = pointerState
             PreviousPointerState = pointerState
             PreviousLayout = []
+            DebugState = initDebugState
+            Width = width
+            Height = height
         }
 
     static let updateElementContext state msg =
         match msg with
+        | InitRoot showDebug ->
+            let width = if showDebug then state.Width - DEBUG_WIDTH else state.Width
+            let root = createRoot width state.Height
+            { state with
+                Tree = createTree root
+                OpenElements = [root];
+                SequenceNumber = 1;
+                DebugState.ShowDebug = showDebug;
+            }
         | OpenElement elementConfig ->
             let id = constructElementId state elementConfig.Id
 
@@ -795,8 +848,13 @@ type ElementContext (measureFont, pointerState) =
         | AddImageElement (config: ImageElementConfig) ->
             state
             |> addImageElement config
+        | DebugUpdate debugMessage ->
+            state
+            |> handleDebugMessage debugMessage
         | GetElements ((x,y), channel) ->
-            let mutable updatableState = state
+            let mutable updatableState = 
+                state
+
             while updatableState.OpenElements.Length > 0 do
                 updatableState <- closeOpenElement updatableState
             let finalState = 
@@ -865,17 +923,28 @@ type ElementContext (measureFont, pointerState) =
             ) true
             |> ignore
 
-            channel.Reply layout
+            let debugLayoutCommands = 
+                createDebugSidebar state
+                |> Option.map (buildRenderCommands (x + state.Width - DEBUG_WIDTH,y))
+                |> Option.defaultValue []
+            
+            let layoutWithDebug = 
+                layout
+                |> List.append debugLayoutCommands
 
-            let root = createRoot ()
+            channel.Reply layoutWithDebug
+
             {
-                Tree = createTree root
-                OpenElements = [root]
+                Tree = emptyTree
+                OpenElements = []
                 SequenceNumber = 1
                 FontState = finalState.FontState
                 PointerState = finalState.PointerState
                 PreviousPointerState = finalState.PreviousPointerState
                 PreviousLayout = layout
+                DebugState = state.DebugState
+                Width = state.Width
+                Height = state.Height
             }
 
     let agent = MailboxProcessor.Start(fun inbox ->
@@ -888,7 +957,7 @@ type ElementContext (measureFont, pointerState) =
             return! messageLoop state'
         }
 
-        initElementContext measureFont pointerState
+        initElementContext measureFont pointerState width height
         |> messageLoop 
     )
 
@@ -906,6 +975,12 @@ type ElementContext (measureFont, pointerState) =
     
     member _.ImageElement imageConfig =
         agent.Post <| AddImageElement imageConfig
+    
+    member _.DebugUpdate debugMessage =
+        agent.Post <| DebugUpdate debugMessage
+    
+    member _.Open showDebug =
+        agent.Post <| InitRoot showDebug
     
     member _.Close (x,y) =
         agent.PostAndReply ((fun channel -> GetElements ((x,y),channel)), -1)

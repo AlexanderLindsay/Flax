@@ -18,6 +18,7 @@
     <Compile Include="Element.fs" />
     <Compile Include="ElementTree.fs" />
     <Compile Include="RenderCommand.fs" />
+    <Compile Include="DebugModule.fs" />
     <Compile Include="ElementContext.fs" />
     <Compile Include="ElementBuilder.fs" />
   </ItemGroup>

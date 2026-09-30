@@ -231,7 +231,7 @@ let DrawRectangle (box: BoundingBox) data =
         let rectangle = rectangle position size
         Raylib.DrawRectangleRec (rectangle, color) 
 
-let renderFlax isDebug storedFonts storedImages renderCommand =
+let renderFlax storedFonts storedImages renderCommand =
     let box = renderCommand.BoundingBox
     let position = vec box.X box.Y
     let size = vec box.Width box.Height
@@ -263,8 +263,6 @@ let renderFlax isDebug storedFonts storedImages renderCommand =
         Raylib.DrawTexturePro (texture, source, dest, origin, 0f, tint)
     | CustomDisplay data ->
         data.Handler box
-    
-    if isDebug then Raylib.DrawRectangleLinesEx (rectangle position size, 1f, Color.Black)
 
 let buildButtonState current previous =
     match previous with

@@ -13,15 +13,30 @@ type ElementTree =
         Parents: Map<ElementId, ElementId>;
     }
 
+let updateIds elementId ids =
+    match elementId.Name with
+    | None -> ids
+    | Some name ->
+        ids
+        |> Map.add name elementId
+
 let addElement element tree =
     let ids =
-        match element.ElementId.Name with
-        | None -> tree.IdsLookup
-        | Some name ->
-            Map.add name element.ElementId tree.IdsLookup
+        tree.IdsLookup
+        |> updateIds element.ElementId
+
     { tree with
         IdsLookup = ids
         Nodes = Map.add element.ElementId element tree.Nodes
+    }
+
+let emptyTree =
+    {
+        Root = { SequenceNumber = 0; Name = None; }
+        IdsLookup = Map.empty;
+        Nodes = Map.empty;
+        Connections = Map.empty;
+        Parents = Map.empty;
     }
 
 let createTree root =

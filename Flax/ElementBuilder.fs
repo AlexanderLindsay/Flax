@@ -58,7 +58,9 @@ let flaxImage attrs image =
         ec.ImageElement config
     )
 
-let build (elementContext: ElementContext) (x,y) (node: Node) =
+let build (elementContext: ElementContext) (x,y) ShowDebug (node: Node) =
+    elementContext.Open ShowDebug
+
     node.Invoke elementContext
 
     elementContext.Close (x,y)

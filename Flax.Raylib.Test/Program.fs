@@ -237,7 +237,9 @@ let handleMessage state message =
         { state with Hover = hover' }
 
 let runRayLib () =
-    Raylib.InitWindow (1000, 400, "Hello World")
+    let width = 1200
+    let height = 400
+    Raylib.InitWindow (width, height, "Hello World")
 
     let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
     let storedFonts = 
@@ -258,7 +260,7 @@ let runRayLib () =
         let font = getFont fontId storedFonts
         let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
         fontDim dim.X dim.Y
-    ), currentPointerState)
+    ), currentPointerState, float32 width, float32 height)
 
     let mutable state = 
         { 
@@ -266,6 +268,8 @@ let runRayLib () =
             ModalState = Closed;
             Hover = [];
         }
+    
+    let showDebug = true
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
         Raylib.BeginDrawing ()
@@ -279,8 +283,8 @@ let runRayLib () =
             fun () ->
                 state <- handleMessage state message
         )
-        |> build ec (0f, 0f)
-        |> List.iter (renderFlax false storedFonts storedImages)
+        |> build ec (0f, 0f) showDebug
+        |> List.iter (renderFlax storedFonts storedImages)
 
         Raylib.EndDrawing ()
     
