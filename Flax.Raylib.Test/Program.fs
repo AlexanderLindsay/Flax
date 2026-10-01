@@ -269,11 +269,20 @@ let runRayLib () =
             Hover = [];
         }
     
-    let showDebug = true
+    let mutable showDebug = false
 
     while Raylib.WindowShouldClose () |> fromCBool |> not do
         Raylib.BeginDrawing ()
         Raylib.ClearBackground (Color.White)
+
+        let keyDPressed = 
+            Raylib.IsKeyPressed KeyboardKey.D
+            |> fromCBool
+
+        match keyDPressed with
+        | false -> ()
+        | true ->
+            showDebug <- not showDebug
     
         currentPointerState <- buildPointerState (Some currentPointerState)
 

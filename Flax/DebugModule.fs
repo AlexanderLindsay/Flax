@@ -12,49 +12,10 @@ let DebugColors = [|
     Colors.Custom 255 149 140 255;
 |]
 
-let DebugColorMap =
-    DebugColors
-    |> Array.mapi (fun i color -> color,i)
-    |> Map.ofArray
-
-let clampColorIndex i =
-    i % DebugColors.Length
-
-let getNextColor previousColor (parentColor: Color Option) =
-    let previousIndex = 
-        DebugColorMap
-        |> Map.tryFind previousColor
-    
-    let parentColorIndex =
-        parentColor
-        |> Option.bind (fun pc ->
-            DebugColorMap
-            |> Map.tryFind pc
-        )
-    
-    let newIndex = 
-        previousIndex
-        |> Option.map (fun i -> 
-            let ni = i + 1
-
-            let matchesParent = 
-                parentColorIndex
-                |> Option.map (fun pci -> pci = ni)
-                |> Option.defaultValue false
-
-            if matchesParent then ni + 1 else ni
-        )
-        |> Option.defaultValue 0
-        |> clampColorIndex
-    
-    DebugColors[newIndex]
-
-
 type ElementDebugState =
     {
         ElementId: ElementId;
         IsExpanded: bool;
-        Color: Color;
     }
 
 type DebugModel =

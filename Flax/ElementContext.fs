@@ -711,6 +711,15 @@ let closeOpenElement state =
         OpenElements = openElements'
     }
 
+let closeOpenElements state =
+    let mutable updatableState = 
+        state
+
+    while updatableState.OpenElements.Length > 0 do
+        updatableState <- closeOpenElement updatableState
+    
+    updatableState
+
 let constructElementId state configId =
     let id = createId state.SequenceNumber configId
     id
@@ -794,13 +803,31 @@ let createDebugSidebar (state: ElementContextState) =
                 attrs.backgroundColor DebugColors.[0]
             ]
             |> Attributes.Funcs.buildContainerConfig 
+
         let sidebar = 
-            closeElement (Element.element sidebarConfig debugSidebarId) state.Tree
-        let tree = 
-            createTree sidebar
-        Some tree
+            Element.element sidebarConfig debugSidebarId
+
+        let debugState = 
+            { state with
+                SequenceNumber = state.SequenceNumber + 1;
+                Tree = createTree sidebar;
+                OpenElements = [sidebar];
+            }
+        
+        //for each element in state.Tree add a entry to the debug (if it doesn't exist) to the debug state
+        // and create a element in the debug
+        // return state, and debug tree
+        
+        let debugTree = 
+            debugState
+            |> closeOpenElements
+            |> finalize
+            |> (fun ds -> ds.Tree)
+        
+        state, Some debugTree
+
     | false ->
-        None
+        state, None
 
 type ElementContext (measureFont, pointerState, width, height) =
 
@@ -852,16 +879,13 @@ type ElementContext (measureFont, pointerState, width, height) =
             state
             |> handleDebugMessage debugMessage
         | GetElements ((x,y), channel) ->
-            let mutable updatableState = 
-                state
 
-            while updatableState.OpenElements.Length > 0 do
-                updatableState <- closeOpenElement updatableState
-            let finalState = 
-                updatableState
+            let finalizedState = 
+                closeOpenElements state
                 |> finalize
+
             let layout =
-                finalState.Tree
+                finalizedState.Tree
                 |> buildRenderCommands (x,y)
             
             layout
@@ -874,8 +898,8 @@ type ElementContext (measureFont, pointerState, width, height) =
                 | CustomDisplay _ -> false
             )
             |> List.choose (fun rc ->
-                let isHovered = checkInBox rc.BoundingBox finalState.PointerState.Position
-                let wasHovered = checkInBox rc.BoundingBox finalState.PreviousPointerState.Position
+                let isHovered = checkInBox rc.BoundingBox finalizedState.PointerState.Position
+                let wasHovered = checkInBox rc.BoundingBox finalizedState.PreviousPointerState.Position
 
                 let result = isHovered, wasHovered, rc
                 match isHovered, wasHovered with
@@ -884,7 +908,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 | _ -> None
             )
             |> List.choose (fun (isHovered, wasHovered, rc) ->
-                getElement finalState.Tree rc.Id
+                getElement finalizedState.Tree rc.Id
                 |> Option.bind (fun element ->
                     match element.ElementType with
                     | Container containerConfig ->
@@ -905,13 +929,13 @@ type ElementContext (measureFont, pointerState, width, height) =
                 | true ->
                     if wasHovered && not isHovered then
                         containerConfig.OnExit
-                        |> Option.iter (fun a -> a finalState.PointerState)
+                        |> Option.iter (fun a -> a finalizedState.PointerState)
 
                     match isHovered with
                     | false -> handle
                     | true ->
                         containerConfig.OnHover
-                        |> Option.iter (fun a -> a finalState.PointerState)
+                        |> Option.iter (fun a -> a finalizedState.PointerState)
 
                         containerConfig.Floating
                         |> Option.map (fun floatingConfig ->
@@ -923,9 +947,10 @@ type ElementContext (measureFont, pointerState, width, height) =
             ) true
             |> ignore
 
+            let (finalState, debugSidebar) = createDebugSidebar finalizedState
             let debugLayoutCommands = 
-                createDebugSidebar state
-                |> Option.map (buildRenderCommands (x + state.Width - DEBUG_WIDTH,y))
+                debugSidebar
+                |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y))
                 |> Option.defaultValue []
             
             let layoutWithDebug = 
@@ -937,7 +962,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             {
                 Tree = emptyTree
                 OpenElements = []
-                SequenceNumber = 1
+                SequenceNumber = 0
                 FontState = finalState.FontState
                 PointerState = finalState.PointerState
                 PreviousPointerState = finalState.PreviousPointerState
