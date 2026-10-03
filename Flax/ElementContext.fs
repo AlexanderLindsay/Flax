@@ -554,6 +554,9 @@ let propagateHeightsUpwards tree =
                         let childLayout = getLayout childElement
                         float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
                     )
+                    |> (fun s ->
+                        if Seq.isEmpty s then Seq.ofList [0f] else s
+                    )
                     |> Seq.max
                 currentTree
                 |> updateElement elementId (fun t e ->
@@ -648,6 +651,20 @@ let getPercentageOrGrow axis parentSize =
         |> Option.defaultValue 0f
     | _ -> 0f
 
+let constructElementId state configId =
+    let id = createId state.SequenceNumber configId
+    id
+
+let openContainerElement (elementConfig: ContainerElementConfig) state =
+    let id = constructElementId state elementConfig.Id
+
+    let element = Element.element elementConfig id
+
+    { state with
+        OpenElements = element :: state.OpenElements
+        SequenceNumber = state.SequenceNumber + 1
+    }
+
 // distribute width or height depending on layout
 // clamp values
 let closeContainer (element: Element) (container: ContainerElementConfig) tree =
@@ -720,10 +737,6 @@ let closeOpenElements state =
     
     updatableState
 
-let constructElementId state configId =
-    let id = createId state.SequenceNumber configId
-    id
-
 let addTextElement (config: TextElementConfig) text state =
     let id = constructElementId state config.Id
     let fontState, fontDim = measureFont state.FontState config.FontId text
@@ -789,6 +802,34 @@ let handleDebugMessage message (state: ElementContextState)  =
     let debugState = updateDebugModel message state.DebugState
     { state with DebugState = debugState }
 
+let createDebugElements sourceTree debugState =
+    sourceTree
+    |> depthFirstSearch
+    |> Seq.fold (fun state elementId ->
+        match getElement sourceTree elementId with
+        | None -> state
+        | Some element ->
+            let rowConfig = 
+                [
+                    attrs.backgroundColor ColorModule.Colors.Black
+                    attrs.size {
+                        Width (percent 1f)
+                        Height (fit 0f 20f)
+                    }
+                ]
+                |> Attributes.Funcs.buildContainerConfig
+            let rowText =
+                [
+                    txt.fontId "default"
+                    txt.fontColor ColorModule.Colors.White
+                ]
+                |> Attributes.Funcs.buildTextConfig
+            state
+            |> openContainerElement rowConfig
+            |> addTextElement rowText (sprintf "debug%d" elementId.SequenceNumber)
+            |> closeOpenElement
+    ) debugState
+
 let createDebugSidebar (state: ElementContextState) =
     match state.DebugState.ShowDebug with
     | true ->
@@ -800,6 +841,7 @@ let createDebugSidebar (state: ElementContextState) =
                     Width (Fixed DEBUG_WIDTH)
                     Height (Fixed state.Height)
                 }
+                attrs.direction TopToBottom
                 attrs.backgroundColor DebugColors.[0]
             ]
             |> Attributes.Funcs.buildContainerConfig 
@@ -813,10 +855,7 @@ let createDebugSidebar (state: ElementContextState) =
                 Tree = createTree sidebar;
                 OpenElements = [sidebar];
             }
-        
-        //for each element in state.Tree add a entry to the debug (if it doesn't exist) to the debug state
-        // and create a element in the debug
-        // return state, and debug tree
+            |> createDebugElements state.Tree
         
         let debugTree = 
             debugState
@@ -857,14 +896,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 DebugState.ShowDebug = showDebug;
             }
         | OpenElement elementConfig ->
-            let id = constructElementId state elementConfig.Id
-
-            let element = Element.element elementConfig id
-
-            { state with
-                OpenElements = element :: state.OpenElements
-                SequenceNumber = state.SequenceNumber + 1
-            }
+            openContainerElement elementConfig state
         | CloseElement ->
             closeOpenElement state
         | SetPointerState ps ->

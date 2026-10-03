@@ -131,7 +131,7 @@ let rec dfs_traverse mark test fanout node =
 
     seq {
         match node |> test with
-        | false ->
+        | true ->
             yield node |> tap mark
             yield! node |> fanout |> Seq.collect (dfs_traverse mark test fanout)
         | _ -> ()
