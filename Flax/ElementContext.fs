@@ -811,6 +811,8 @@ let createDebugElements sourceTree debugState =
         | Some element ->
             let rowConfig = 
                 [
+                    attrs.gap 10us
+                    attrs.pad { Left 15us; Top 15us; }
                     attrs.backgroundColor ColorModule.Colors.Black
                     attrs.size {
                         Width (percent 1f)
@@ -818,15 +820,42 @@ let createDebugElements sourceTree debugState =
                     }
                 ]
                 |> Attributes.Funcs.buildContainerConfig
-            let rowText =
+            let textConfig =
                 [
                     txt.fontId "default"
                     txt.fontColor ColorModule.Colors.White
                 ]
                 |> Attributes.Funcs.buildTextConfig
+            
+            let rowLabelConfig = 
+                [
+                    attrs.pad { All 5us }
+                ]
+                |> Attributes.Funcs.buildContainerConfig
+            
+            let expandCollapseButtonConfig =
+                [
+                    attrs.pad { All 5us }
+                    attrs.border {
+                        All (1us, ColorModule.Colors.White)
+                    }
+                ]
+                |> Attributes.Funcs.buildContainerConfig
+
+            let buttonText = 
+                debugState.DebugState.ElementStates
+                |> Map.tryFind elementId
+                |> Option.map (fun d -> if d.IsExpanded then "-" else "+")
+                |> Option.defaultValue "-"
+
             state
             |> openContainerElement rowConfig
-            |> addTextElement rowText (sprintf "debug%d" elementId.SequenceNumber)
+            |> openContainerElement expandCollapseButtonConfig
+            |> addTextElement textConfig buttonText
+            |> closeOpenElement
+            |> openContainerElement rowLabelConfig
+            |> addTextElement textConfig (sprintf "debug%d" elementId.SequenceNumber)
+            |> closeOpenElement
             |> closeOpenElement
     ) debugState
 
@@ -867,6 +896,66 @@ let createDebugSidebar (state: ElementContextState) =
 
     | false ->
         state, None
+
+let handleMouseState pointerState previousPointerState tree layout =
+    layout
+    |> List.where (fun rc ->
+        match rc.RenderType with
+        | Rectangle _ -> true
+        | Text _ -> false
+        | Border _ -> false
+        | Image _ -> false
+        | CustomDisplay _ -> false
+    )
+    |> List.choose (fun rc ->
+        let isHovered = checkInBox rc.BoundingBox pointerState.Position
+        let wasHovered = checkInBox rc.BoundingBox previousPointerState.Position
+
+        let result = isHovered, wasHovered, rc
+        match isHovered, wasHovered with
+        | true, _ -> Some result
+        | false, true -> Some result
+        | _ -> None
+    )
+    |> List.choose (fun (isHovered, wasHovered, rc) ->
+        getElement tree rc.Id
+        |> Option.bind (fun element ->
+            match element.ElementType with
+            | Container containerConfig ->
+                (isHovered, wasHovered, element, containerConfig)
+                |> Some
+            | _ -> None
+        )
+    )
+    |> List.sortByDescending (fun (_, _, element, containerConfig) ->
+        containerConfig.Floating
+        |> Option.map (fun f -> f.ZIndex)
+        |> Option.defaultValue 0s
+    )
+    |> List.fold (fun handle (isHovered, wasHovered, element, containerConfig) ->
+
+        match handle with
+        | false -> handle
+        | true ->
+            if wasHovered && not isHovered then
+                containerConfig.OnExit
+                |> Option.iter (fun a -> a pointerState)
+
+            match isHovered with
+            | false -> handle
+            | true ->
+                containerConfig.OnHover
+                |> Option.iter (fun a -> a pointerState)
+
+                containerConfig.Floating
+                |> Option.map (fun floatingConfig ->
+                    match floatingConfig.CaptureMode with
+                    | Passthrough -> true
+                    | Capture -> false
+                )
+                |> Option.defaultValue true
+    ) true
+    |> ignore 
 
 type ElementContext (measureFont, pointerState, width, height) =
 
@@ -920,70 +1009,18 @@ type ElementContext (measureFont, pointerState, width, height) =
                 finalizedState.Tree
                 |> buildRenderCommands (x,y)
             
-            layout
-            |> List.where (fun rc ->
-                match rc.RenderType with
-                | Rectangle _ -> true
-                | Text _ -> false
-                | Border _ -> false
-                | Image _ -> false
-                | CustomDisplay _ -> false
-            )
-            |> List.choose (fun rc ->
-                let isHovered = checkInBox rc.BoundingBox finalizedState.PointerState.Position
-                let wasHovered = checkInBox rc.BoundingBox finalizedState.PreviousPointerState.Position
-
-                let result = isHovered, wasHovered, rc
-                match isHovered, wasHovered with
-                | true, _ -> Some result
-                | false, true -> Some result
-                | _ -> None
-            )
-            |> List.choose (fun (isHovered, wasHovered, rc) ->
-                getElement finalizedState.Tree rc.Id
-                |> Option.bind (fun element ->
-                    match element.ElementType with
-                    | Container containerConfig ->
-                        (isHovered, wasHovered, element, containerConfig)
-                        |> Some
-                    | _ -> None
-                )
-            )
-            |> List.sortByDescending (fun (_, _, element, containerConfig) ->
-                containerConfig.Floating
-                |> Option.map (fun f -> f.ZIndex)
-                |> Option.defaultValue 0s
-            )
-            |> List.fold (fun handle (isHovered, wasHovered, element, containerConfig) ->
-
-                match handle with
-                | false -> handle
-                | true ->
-                    if wasHovered && not isHovered then
-                        containerConfig.OnExit
-                        |> Option.iter (fun a -> a finalizedState.PointerState)
-
-                    match isHovered with
-                    | false -> handle
-                    | true ->
-                        containerConfig.OnHover
-                        |> Option.iter (fun a -> a finalizedState.PointerState)
-
-                        containerConfig.Floating
-                        |> Option.map (fun floatingConfig ->
-                            match floatingConfig.CaptureMode with
-                            | Passthrough -> true
-                            | Capture -> false
-                        )
-                        |> Option.defaultValue true
-            ) true
-            |> ignore
+            handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState finalizedState.Tree layout
 
             let (finalState, debugSidebar) = createDebugSidebar finalizedState
             let debugLayoutCommands = 
                 debugSidebar
                 |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y))
                 |> Option.defaultValue []
+
+            debugSidebar
+            |> Option.iter (fun debugTree -> 
+                handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState debugTree debugLayoutCommands
+            )
             
             let layoutWithDebug = 
                 layout

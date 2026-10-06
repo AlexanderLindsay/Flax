@@ -47,6 +47,8 @@ let setElementExpandState isExpanded elementId (elements: ElementStateMap) =
         |> Option.map (fun es -> 
             { es with IsExpanded = isExpanded }
         )
+        |> Option.defaultValue { ElementId = elementId; IsExpanded = isExpanded }
+        |> Some
     )
 
 let updateDebugModel msg state =
