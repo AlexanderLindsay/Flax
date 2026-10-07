@@ -802,64 +802,86 @@ let handleDebugMessage message (state: ElementContextState)  =
     let debugState = updateDebugModel message state.DebugState
     { state with DebugState = debugState }
 
-let createDebugElements sourceTree debugState =
-    sourceTree
-    |> depthFirstSearch
-    |> Seq.fold (fun state elementId ->
-        match getElement sourceTree elementId with
-        | None -> state
+let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth (element: Element) =
+    let rowLeftPadding = 5us + (uint16 depth * 15us)
+    let rowConfig = 
+        [
+            attrs.gap 10us
+            attrs.pad { Left rowLeftPadding; Top 5us; Right 5us; Bottom 5us; }
+            if index % 2 = 0 then attrs.backgroundColor <| ColorModule.color 20 20 20 255 else attrs.backgroundColor <| ColorModule.color 75 75 75 255
+            attrs.size {
+                Width (percent 1f)
+                Height (fit 0f 20f)
+            }
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor ColorModule.Colors.White
+        ]
+        |> Attributes.Funcs.buildTextConfig
+    
+    let rowLabelConfig = 
+        [
+            attrs.pad { All 5us }
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    
+    let toggleExpand = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| ToggleExpandElement element.ElementId) else ()
+    )
+    
+    let expandCollapseButtonConfig =
+        [
+            attrs.pad { All 5us }
+            attrs.border {
+                All (1us, ColorModule.Colors.White)
+            }
+            attrs.onHover toggleExpand
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+
+    let buttonText = 
+        debugElementStates
+        |> Map.tryFind element.ElementId
+        |> Option.map (fun d -> if d.IsExpanded then "-" else "+")
+        |> Option.defaultValue "-"
+
+    state
+    |> openContainerElement rowConfig
+    |> openContainerElement expandCollapseButtonConfig
+    |> addTextElement textConfig buttonText
+    |> closeOpenElement
+    |> openContainerElement rowLabelConfig
+    |> addTextElement textConfig (sprintf "debug%d" element.ElementId.SequenceNumber)
+    |> closeOpenElement
+    |> closeOpenElement
+
+let createDebugElements inbox sourceTree debugState =
+    let debugElementStates = debugState.DebugState.ElementStates
+    let folder = (fun path p (id: ElementId) ->
+        let s, i = p
+        let depth = List.length path
+        match getElement sourceTree id with
+        | None -> (s, i), false
         | Some element ->
-            let rowConfig = 
-                [
-                    attrs.gap 10us
-                    attrs.pad { Left 15us; Top 15us; }
-                    attrs.backgroundColor ColorModule.Colors.Black
-                    attrs.size {
-                        Width (percent 1f)
-                        Height (fit 0f 20f)
-                    }
-                ]
-                |> Attributes.Funcs.buildContainerConfig
-            let textConfig =
-                [
-                    txt.fontId "default"
-                    txt.fontColor ColorModule.Colors.White
-                ]
-                |> Attributes.Funcs.buildTextConfig
-            
-            let rowLabelConfig = 
-                [
-                    attrs.pad { All 5us }
-                ]
-                |> Attributes.Funcs.buildContainerConfig
-            
-            let expandCollapseButtonConfig =
-                [
-                    attrs.pad { All 5us }
-                    attrs.border {
-                        All (1us, ColorModule.Colors.White)
-                    }
-                ]
-                |> Attributes.Funcs.buildContainerConfig
+            let s' =
+                element
+                |> elementToDebugRow inbox s debugElementStates i depth
+            let isExpanded =
+                debugElementStates
+                |> Map.tryFind id
+                |> Option.map (fun d -> d.IsExpanded)
+                |> Option.defaultValue true
+            (s', i + 1), isExpanded
+    )
 
-            let buttonText = 
-                debugState.DebugState.ElementStates
-                |> Map.tryFind elementId
-                |> Option.map (fun d -> if d.IsExpanded then "-" else "+")
-                |> Option.defaultValue "-"
+    sourceTree
+    |> depthFirstFold folder (debugState, 0)
+    |> fst
 
-            state
-            |> openContainerElement rowConfig
-            |> openContainerElement expandCollapseButtonConfig
-            |> addTextElement textConfig buttonText
-            |> closeOpenElement
-            |> openContainerElement rowLabelConfig
-            |> addTextElement textConfig (sprintf "debug%d" elementId.SequenceNumber)
-            |> closeOpenElement
-            |> closeOpenElement
-    ) debugState
-
-let createDebugSidebar (state: ElementContextState) =
+let createDebugSidebar inbox (state: ElementContextState) =
     match state.DebugState.ShowDebug with
     | true ->
         let debugSidebarId = createId state.SequenceNumber <| Some "debug_sidebar"
@@ -884,7 +906,7 @@ let createDebugSidebar (state: ElementContextState) =
                 Tree = createTree sidebar;
                 OpenElements = [sidebar];
             }
-            |> createDebugElements state.Tree
+            |> createDebugElements inbox state.Tree
         
         let debugTree = 
             debugState
@@ -973,7 +995,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             Height = height
         }
 
-    static let updateElementContext state msg =
+    static let updateElementContext inbox state msg =
         match msg with
         | InitRoot showDebug ->
             let width = if showDebug then state.Width - DEBUG_WIDTH else state.Width
@@ -1011,7 +1033,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             
             handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState finalizedState.Tree layout
 
-            let (finalState, debugSidebar) = createDebugSidebar finalizedState
+            let (finalState, debugSidebar) = createDebugSidebar inbox finalizedState
             let debugLayoutCommands = 
                 debugSidebar
                 |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y))
@@ -1046,7 +1068,7 @@ type ElementContext (measureFont, pointerState, width, height) =
         let rec messageLoop state = async {
             let! msg = inbox.Receive()
 
-            let state' = updateElementContext state msg
+            let state' = updateElementContext inbox state msg
 
             return! messageLoop state'
         }

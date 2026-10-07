@@ -149,3 +149,33 @@ let depthFirstSearch tree =
     let test = toId >> visited.Contains >> not
 
     dfs_traverse mark test fanout tree.Root
+
+let rec dff_traverse mark test fanout folder path state node =
+
+    match node |> test with
+    | true ->
+        let state', shouldFanout = folder path state node
+        mark node
+
+        let path' = node :: path
+
+        match shouldFanout with
+        | false -> state'
+        | true ->
+            seq { yield! node |> fanout } 
+            |> Seq.fold (fun st node -> dff_traverse mark test fanout folder path' st node ) state'
+    | false ->
+        state
+
+let depthFirstFold folder initialState tree =
+    let visited = HashSet()
+
+    let toId (elementId: ElementId) = elementId
+
+    let fanout (elementId: ElementId) = 
+        getChildElementIds elementId tree
+        |> Seq.ofList
+    let mark = toId >> visited.Add >> ignore
+    let test = toId >> visited.Contains >> not
+
+    dff_traverse mark test fanout folder [] initialState tree.Root

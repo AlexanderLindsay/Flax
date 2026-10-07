@@ -36,18 +36,17 @@ let initDebugState =
 type DebugMessage
     = SelectElement of ElementId
     | Deselect
-    | ExpandElement of ElementId
-    | CollapseElement of ElementId
+    | ToggleExpandElement of ElementId
 
 
-let setElementExpandState isExpanded elementId (elements: ElementStateMap) =
+let toggleElementExpandState elementId (elements: ElementStateMap) =
     elements
     |> Map.change elementId (fun ele ->
         ele
         |> Option.map (fun es -> 
-            { es with IsExpanded = isExpanded }
+            { es with IsExpanded = not es.IsExpanded }
         )
-        |> Option.defaultValue { ElementId = elementId; IsExpanded = isExpanded }
+        |> Option.defaultValue { ElementId = elementId; IsExpanded = false }
         |> Some
     )
 
@@ -57,7 +56,5 @@ let updateDebugModel msg state =
         { state with SelectedId = Some elementId }
     | Deselect ->
         { state with SelectedId = None }
-    | ExpandElement elementId ->
-        { state with ElementStates = setElementExpandState true elementId state.ElementStates }
-    | CollapseElement elementId ->
-        { state with ElementStates = setElementExpandState false elementId state.ElementStates }
+    | ToggleExpandElement elementId ->
+        { state with ElementStates = toggleElementExpandState elementId state.ElementStates }
