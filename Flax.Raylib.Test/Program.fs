@@ -238,7 +238,7 @@ let handleMessage state message =
 
 let runRayLib () =
     let width = 1200
-    let height = 400
+    let height = 600
     Raylib.InitWindow (width, height, "Hello World")
 
     let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f

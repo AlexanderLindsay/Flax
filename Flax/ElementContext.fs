@@ -11,6 +11,7 @@ open DebugModule
 open Flax.Attributes.Setup
 
 let DEBUG_WIDTH = 400f
+let DEBUG_PROPERTIES_HEIGHT = 300f
 
 type ElementContextState = {
     SequenceNumber: int;
@@ -543,47 +544,51 @@ let propagateHeightsUpwards tree =
         | None -> currentTree
         | Some element ->
             let layout = getLayout element
-            match layout.Direction with
-            | LeftToRight ->
-                let maxChildHeight = 
-                    getChildElementIds elementId tree
-                    |> Seq.choose (fun childId ->
-                        getElement currentTree childId
+
+            match layout.Sizing.Height with
+            | Fixed _ -> currentTree //don't change height if fixed (might need adjustment once scrolling is added)
+            | _ -> 
+                match layout.Direction with
+                | LeftToRight ->
+                    let maxChildHeight = 
+                        getChildElementIds elementId tree
+                        |> Seq.choose (fun childId ->
+                            getElement currentTree childId
+                        )
+                        |> Seq.map (fun childElement ->
+                            let childLayout = getLayout childElement
+                            float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                        )
+                        |> (fun s ->
+                            if Seq.isEmpty s then Seq.ofList [0f] else s
+                        )
+                        |> Seq.max
+                    currentTree
+                    |> updateElement elementId (fun t e ->
+                        { e with Dimensions.Height = max maxChildHeight e.Dimensions.Height }
                     )
-                    |> Seq.map (fun childElement ->
-                        let childLayout = getLayout childElement
-                        float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                | TopToBottom ->
+                    let children = 
+                        getChildElementIds elementId tree
+                    let childHeights = 
+                        children
+                        |> Seq.choose (fun childId ->
+                            getElement currentTree childId
+                        )
+                        |> Seq.map (fun childElement ->
+                            let childLayout = getLayout childElement
+                            float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                        )
+                        |> Seq.sum
+                    let gapSize =
+                        children
+                        |> Seq.length
+                        |> max 0
+                        |> fun c -> float32 c * float32 layout.Gap
+                    currentTree
+                    |> updateElement elementId (fun t e ->
+                        { e with Dimensions.Height = childHeights + e.Dimensions.Height + gapSize }
                     )
-                    |> (fun s ->
-                        if Seq.isEmpty s then Seq.ofList [0f] else s
-                    )
-                    |> Seq.max
-                currentTree
-                |> updateElement elementId (fun t e ->
-                    { e with Dimensions.Height = max maxChildHeight e.Dimensions.Height }
-                )
-            | TopToBottom ->
-                let children = 
-                    getChildElementIds elementId tree
-                let childHeights = 
-                    children
-                    |> Seq.choose (fun childId ->
-                        getElement currentTree childId
-                    )
-                    |> Seq.map (fun childElement ->
-                        let childLayout = getLayout childElement
-                        float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
-                    )
-                    |> Seq.sum
-                let gapSize =
-                    children
-                    |> Seq.length
-                    |> max 0
-                    |> fun c -> float32 c * float32 layout.Gap
-                currentTree
-                |> updateElement elementId (fun t e ->
-                    { e with Dimensions.Height = childHeights + e.Dimensions.Height + gapSize }
-                )
     ) tree
 
 let updateTree updater state =
@@ -808,7 +813,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         [
             attrs.gap 10us
             attrs.pad { Left rowLeftPadding; Top 5us; Right 5us; Bottom 5us; }
-            if index % 2 = 0 then attrs.backgroundColor <| ColorModule.color 20 20 20 255 else attrs.backgroundColor <| ColorModule.color 75 75 75 255
+            if index % 2 = 0 then attrs.backgroundColor <| DebugColors.evenRowColor else attrs.backgroundColor <| DebugColors.oddRowColor
             attrs.size {
                 Width (percent 1f)
                 Height (fit 0f 20f)
@@ -818,7 +823,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor ColorModule.Colors.White
+            txt.fontColor DebugColors.textColor
         ]
         |> Attributes.Funcs.buildTextConfig
     
@@ -836,7 +841,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         [
             attrs.pad { All 5us }
             attrs.border {
-                All (1us, ColorModule.Colors.White)
+                All (1us, DebugColors.borderColor)
             }
             attrs.onHover toggleExpand
         ]
@@ -859,6 +864,17 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     |> closeOpenElement
 
 let createDebugElements inbox sourceTree debugState =
+
+    let containerConfig =
+        [
+            attrs.direction TopToBottom
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let debugState' =
+        debugState
+        |> openContainerElement containerConfig
+
     let debugElementStates = debugState.DebugState.ElementStates
     let folder = (fun path p (id: ElementId) ->
         let s, i = p
@@ -878,8 +894,51 @@ let createDebugElements inbox sourceTree debugState =
     )
 
     sourceTree
-    |> depthFirstFold folder (debugState, 0)
+    |> depthFirstFold folder (debugState', 0)
     |> fst
+    |> closeOpenElement
+
+let addDebugTitleRow title state =
+    let containerConfig =
+        [
+            attrs.size { Width (Percent 100f)}
+            attrs.pad { All 5us }
+            attrs.border { Bottom (1us, DebugColors.borderColor) }
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+    
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+    
+    state
+    |> openContainerElement containerConfig
+    |> addTextElement textConfig title
+    |> closeOpenElement
+
+let addDebugDetailSection state =
+    let sectionConfig =
+        [
+            attrs.size { 
+                Width (Fixed DEBUG_WIDTH)
+                Height (Fixed DEBUG_PROPERTIES_HEIGHT)
+            }
+            attrs.backgroundColor DebugColors.backgroundColor
+            attrs.attachTo Root
+            attrs.attachPointElement LeftBottom
+            attrs.attachPointTarget LeftBottom
+            attrs.direction TopToBottom
+            attrs.border { Top (1us, DebugColors.borderColor) }
+            attrs.ZIndex 1s
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+    
+    state
+    |> openContainerElement sectionConfig
+    |> addDebugTitleRow "Layout Config"
 
 let createDebugSidebar inbox (state: ElementContextState) =
     match state.DebugState.ShowDebug with
@@ -893,7 +952,7 @@ let createDebugSidebar inbox (state: ElementContextState) =
                     Height (Fixed state.Height)
                 }
                 attrs.direction TopToBottom
-                attrs.backgroundColor DebugColors.[0]
+                attrs.backgroundColor DebugColors.backgroundColor
             ]
             |> Attributes.Funcs.buildContainerConfig 
 
@@ -906,10 +965,12 @@ let createDebugSidebar inbox (state: ElementContextState) =
                 Tree = createTree sidebar;
                 OpenElements = [sidebar];
             }
+            |> addDebugTitleRow "Debug Tools"
             |> createDebugElements inbox state.Tree
         
         let debugTree = 
             debugState
+            |> addDebugDetailSection
             |> closeOpenElements
             |> finalize
             |> (fun ds -> ds.Tree)

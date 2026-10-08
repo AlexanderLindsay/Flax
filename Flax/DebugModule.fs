@@ -1,16 +1,14 @@
 module Flax.DebugModule
 
-open Models
 open Element
 open ColorModule
 
-let DebugColors = [|
-    Colors.Custom 68 17 81 255;
-    Colors.Custom 136 54 119 255;
-    Colors.Custom 202 97 195 255;
-    Colors.Custom 238 133 181 255;
-    Colors.Custom 255 149 140 255;
-|]
+module DebugColors = 
+    let backgroundColor = Colors.Custom 68 17 81 255
+    let evenRowColor = Colors.Custom 20 20 20 255
+    let oddRowColor = Colors.Custom 75 75 75 255
+    let borderColor = Colors.Custom 200 200 200 255
+    let textColor = Colors.Custom 200 200 200 255
 
 type ElementDebugState =
     {
