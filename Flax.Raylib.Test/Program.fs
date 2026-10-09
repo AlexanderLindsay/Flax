@@ -46,6 +46,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         | _ -> Colors.White
     
     flax [
+        attrs.id "background"
         attrs.backgroundColor Colors.Gray
         attrs.pad {
             All 10us

@@ -826,10 +826,15 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
             txt.fontColor DebugColors.textColor
         ]
         |> Attributes.Funcs.buildTextConfig
+
+    let setSelected = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectElement element.ElementId) else ()
+    )
     
     let rowLabelConfig = 
         [
             attrs.pad { All 5us }
+            attrs.onHover setSelected
         ]
         |> Attributes.Funcs.buildContainerConfig
     
@@ -852,6 +857,10 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         |> Map.tryFind element.ElementId
         |> Option.map (fun d -> if d.IsExpanded then "-" else "+")
         |> Option.defaultValue "-"
+    
+    let label =
+        element.ElementId.Name
+        |> Option.defaultValue (sprintf "%d" element.ElementId.SequenceNumber)
 
     state
     |> openContainerElement rowConfig
@@ -859,7 +868,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     |> addTextElement textConfig buttonText
     |> closeOpenElement
     |> openContainerElement rowLabelConfig
-    |> addTextElement textConfig (sprintf "debug%d" element.ElementId.SequenceNumber)
+    |> addTextElement textConfig label
     |> closeOpenElement
     |> closeOpenElement
 
@@ -898,32 +907,60 @@ let createDebugElements inbox sourceTree debugState =
     |> fst
     |> closeOpenElement
 
-let addDebugTitleRow title state =
+let addDebugTitleRow title subtitle state =
     let containerConfig =
         [
-            attrs.size { Width (Percent 100f)}
+            attrs.size { Width (Percent 1f)}
             attrs.pad { All 5us }
             attrs.border { Bottom (1us, DebugColors.borderColor) }
         ]
         |> Attributes.Funcs.buildContainerConfig 
-    
+
+    let subtitleContainerConfig =
+        [
+            attrs.size { Width (Grow (0f, DEBUG_WIDTH))}
+            attrs.alignX Right
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
     let textConfig =
         [
             txt.fontId "default"
             txt.fontColor DebugColors.textColor
         ]
         |> Attributes.Funcs.buildTextConfig
+
+    let subtitleConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.subtitleColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
     
     state
     |> openContainerElement containerConfig
     |> addTextElement textConfig title
+    |> (fun s ->
+        match subtitle with
+        | None -> s
+        | Some subtitleText ->
+            s
+            |> openContainerElement subtitleContainerConfig
+            |> addTextElement subtitleConfig subtitleText
+            |> closeOpenElement
+    )
     |> closeOpenElement
 
-let addDebugDetailSection state =
+let addDebugDetailSection sourceTree state =
+    let name = 
+        state.DebugState.SelectedId
+        |> Option.bind (fun id -> id.Name)
+
     let sectionConfig =
         [
+            attrs.id "debug details"
             attrs.size { 
-                Width (Fixed DEBUG_WIDTH)
+                Width (Percent 1f)
                 Height (Fixed DEBUG_PROPERTIES_HEIGHT)
             }
             attrs.backgroundColor DebugColors.backgroundColor
@@ -938,7 +975,7 @@ let addDebugDetailSection state =
     
     state
     |> openContainerElement sectionConfig
-    |> addDebugTitleRow "Layout Config"
+    |> addDebugTitleRow "Layout Config" name
 
 let createDebugSidebar inbox (state: ElementContextState) =
     match state.DebugState.ShowDebug with
@@ -965,12 +1002,12 @@ let createDebugSidebar inbox (state: ElementContextState) =
                 Tree = createTree sidebar;
                 OpenElements = [sidebar];
             }
-            |> addDebugTitleRow "Debug Tools"
+            |> addDebugTitleRow "Debug Tools" None
             |> createDebugElements inbox state.Tree
         
         let debugTree = 
             debugState
-            |> addDebugDetailSection
+            |> addDebugDetailSection state.Tree
             |> closeOpenElements
             |> finalize
             |> (fun ds -> ds.Tree)

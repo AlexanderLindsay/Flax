@@ -9,6 +9,7 @@ module DebugColors =
     let oddRowColor = Colors.Custom 75 75 75 255
     let borderColor = Colors.Custom 200 200 200 255
     let textColor = Colors.Custom 200 200 200 255
+    let subtitleColor = Colors.Custom 150 150 150 255
 
 type ElementDebugState =
     {
