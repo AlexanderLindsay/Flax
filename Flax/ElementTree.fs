@@ -154,7 +154,10 @@ let rec dff_traverse mark test fanout folder path state node =
 
     match node |> test with
     | true ->
-        let state', shouldFanout = folder path state node
+        let children = fanout node
+        let hasChildren = not <| Seq.isEmpty children
+
+        let state', shouldFanout = folder path state node hasChildren
         mark node
 
         let path' = node :: path
@@ -162,7 +165,7 @@ let rec dff_traverse mark test fanout folder path state node =
         match shouldFanout with
         | false -> state'
         | true ->
-            seq { yield! node |> fanout } 
+            children
             |> Seq.fold (fun st node -> dff_traverse mark test fanout folder path' st node ) state'
     | false ->
         state

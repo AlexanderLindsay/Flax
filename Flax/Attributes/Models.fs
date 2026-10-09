@@ -147,6 +147,9 @@ let grow min max =
 let fixedSize size =
     Fixed size
 
+let fillSpace =
+    Percent 1f
+
 let percent size =
     Percent
     <| 
