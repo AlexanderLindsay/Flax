@@ -59,6 +59,7 @@ let element config id =
 let text config text id width minWidth height =
     let txt = 
         { config with
+            RawText = text;
             Text = text;
             Width = width;
             MinWidth = minWidth;

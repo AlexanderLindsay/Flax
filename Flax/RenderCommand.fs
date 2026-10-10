@@ -18,6 +18,8 @@ and RenderCommandType
     | Border of RenderBorderData
     | Image of RenderImage
     | CustomDisplay of CustomData
+    | ScissorStart
+    | ScissorEnd
 and RectangleData =
     {
         BackgroundColor: Color

@@ -25,6 +25,7 @@ type TextElementConfig =
     {
         Id: string option;
         FontId: string;
+        RawText: string;
         Text: string;
         TextColor: Color;
         Width: float32;
@@ -70,9 +71,10 @@ type ImageElementConfig =
 let emptyTextConfig =
     {
         Id = None;
-        FontId = "default"
-        Text = ""
-        TextColor = Colors.Black
+        FontId = "default";
+        RawText = "";
+        Text = "";
+        TextColor = Colors.Black;
         Width = 0f;
         MinWidth = 0f;
         Height = 0f;

@@ -83,6 +83,12 @@ let rectangle position size=
 let color (color: Color) = 
     Raylib_cs.Color (color.R, color.G, color.B, color.A)
 
+let scissorStart x y width height =
+    Raylib.BeginScissorMode (x, y, width, height)
+
+let scissorEnd () =
+    Raylib.EndScissorMode ()
+
 let drawBorders box borderData =
     let border = borderData.Borders
     let cornerRadius = borderData.CornerRadius
@@ -263,6 +269,14 @@ let renderFlax storedFonts storedImages renderCommand =
         Raylib.DrawTexturePro (texture, source, dest, origin, 0f, tint)
     | CustomDisplay data ->
         data.Handler box
+    | ScissorStart ->
+        scissorStart 
+        <| int box.X 
+        <| int box.Y 
+        <| int box.Width 
+        <| int box.Height
+    | ScissorEnd ->
+        scissorEnd ()
 
 let buildButtonState current previous =
     match previous with

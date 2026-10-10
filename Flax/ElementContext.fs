@@ -834,7 +834,14 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
         ]
         |> Attributes.Funcs.buildContainerConfig
     
-    let expandCollapseButtonConfigEmpty =
+    let squareConfig =
+        [
+            attrs.size { Width (fixedSize 5f); Height (fixedSize 5f)}
+            attrs.backgroundColor DebugColors.borderColor
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    
+    let expandCollapseButtonConfigSquare =
         expandCollapseButtonConfigBase
         |> Attributes.Funcs.buildContainerConfig
 
@@ -847,7 +854,9 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
     match hasChildren with
     | false -> 
         state
-        |> openContainerElement expandCollapseButtonConfigEmpty
+        |> openContainerElement expandCollapseButtonConfigSquare
+        |> openContainerElement squareConfig
+        |> closeOpenElement
         |> closeOpenElement
     | true ->
         state
@@ -857,14 +866,15 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
 
 let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren (element: Element) =
     let rowLeftPadding = 5us + (uint16 depth * 15us)
+    let rowColor = if index % 2 = 0 then DebugColors.evenRowColor else DebugColors.oddRowColor
     let rowConfig = 
         [
             attrs.gap 10us
             attrs.pad { Left rowLeftPadding; Top 5us; Right 5us; Bottom 5us; }
-            if index % 2 = 0 then attrs.backgroundColor <| DebugColors.evenRowColor else attrs.backgroundColor <| DebugColors.oddRowColor
+            attrs.backgroundColor rowColor
             attrs.size {
                 Width fillSpace
-                Height (fit 0f 20f)
+                Height (fixedSize 25f)
             }
         ]
         |> Attributes.Funcs.buildContainerConfig
@@ -891,6 +901,27 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     let label =
         element.ElementId.Name
         |> Option.defaultValue (sprintf "%d" element.ElementId.SequenceNumber)
+    
+    let addTextDetail = 
+        match element.ElementType with
+        | TextElement textData ->
+            let textContainerConfig =
+                [
+                    attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 15us; }
+                    attrs.backgroundColor rowColor
+                    attrs.size {
+                        Width fillSpace
+                        Height (fito (Some 25f) None)
+                    }
+                ]
+                |> Attributes.Funcs.buildContainerConfig
+            (fun s ->
+                s
+                |> openContainerElement textContainerConfig
+                |> addTextElement textConfig (sprintf "\"%s\"" textData.RawText)
+                |> closeOpenElement
+            )
+        | _ -> id
 
     state
     |> openContainerElement rowConfig
@@ -899,12 +930,16 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     |> addTextElement textConfig label
     |> closeOpenElement
     |> closeOpenElement
+    |> addTextDetail
 
 let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, RenderCommand>) debugState =
 
     let containerConfig =
         [
-            attrs.size { Width fillSpace }
+            attrs.size { 
+                Width fillSpace; 
+                Height (fixedSize (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
+            } 
             attrs.direction TopToBottom
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -1047,12 +1082,12 @@ let addDebugDetailSection renderCommandsMap state =
                 Height (fixedSize DEBUG_PROPERTIES_HEIGHT)
             }
             attrs.backgroundColor DebugColors.backgroundColor
-            attrs.attachTo Root
-            attrs.attachPointElement LeftBottom
-            attrs.attachPointTarget LeftBottom
+            // attrs.attachTo Root
+            // attrs.attachPointElement LeftBottom
+            // attrs.attachPointTarget LeftBottom
             attrs.direction TopToBottom
             attrs.border { Top (1us, DebugColors.borderColor) }
-            attrs.ZIndex 1s
+            // attrs.ZIndex 1s
         ]
         |> Attributes.Funcs.buildContainerConfig 
     
@@ -1187,6 +1222,8 @@ let handleMouseState pointerState previousPointerState tree layout =
         | Text _ -> false
         | Border _ -> false
         | Image _ -> false
+        | ScissorStart -> false
+        | ScissorEnd -> false
         | CustomDisplay _ -> false
     )
     |> List.choose (fun rc ->
@@ -1307,8 +1344,22 @@ type ElementContext (measureFont, pointerState, width, height) =
             let layoutWithDebug = 
                 layout @ (Option.defaultValue [] selectedBorder)
                 |> List.append debugLayoutCommands
+            
+            let clipStart = {
+                Id = { Name = Some "root_clip_start"; SequenceNumber = 0 };
+                RenderType = ScissorStart;
+                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+            }
 
-            channel.Reply layoutWithDebug
+            let clipEnd = {
+                Id = { Name = Some "root_clip_end"; SequenceNumber = 0 };
+                RenderType = ScissorEnd;
+                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+            }
+
+            let wrappedWithClip = [clipStart] @ layoutWithDebug @ [clipEnd]
+
+            channel.Reply wrappedWithClip
 
             {
                 Tree = emptyTree
