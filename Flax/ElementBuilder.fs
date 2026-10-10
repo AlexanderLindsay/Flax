@@ -37,8 +37,14 @@ type ElementBuilder (elementConfig: ContainerElementConfig) =
 
     member inline this.Delay([<InlineIfLambda>] n: unit -> Node) = n()
 
-let flax attrs = 
+///anonymous flax container
+let flaxA attrs = 
     attrs
+    |> buildContainerConfig
+    |> ElementBuilder
+
+let flax name attrs =
+    Attributes.Setup.attrs.id name :: attrs
     |> buildContainerConfig
     |> ElementBuilder
 

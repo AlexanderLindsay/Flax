@@ -45,15 +45,14 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         | "blue" -> Colors.Blue
         | _ -> Colors.White
     
-    flax [
-        attrs.id "background"
+    flax "background" [
         attrs.backgroundColor Colors.Gray
         attrs.pad {
             All 10us
         }
         attrs.gap 10us
     ] {
-        flax [ 
+        flax "blue" [ 
             attrs.backgroundColor Colors.Blue; 
             attrs.pad {
                 All 10us
@@ -72,7 +71,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             flaxText [
                 txt.fontColor Colors.White
             ] "more text more text, here is a bunch more text"
-            flax [
+            flax "red" [
                 attrs.backgroundColor Colors.Red;
                 attrs.size { 
                     Width (fixedSize 20f)
@@ -80,7 +79,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 }
             ]
         }
-        flax [ 
+        flax "redColumn" [ 
             attrs.backgroundColor Colors.Red; 
             attrs.direction TopToBottom
             attrs.pad { All 10us }
@@ -100,7 +99,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             attrs.onHover <| onHover (dispatch <| Hover "red")
             attrs.onExit <| onHover (dispatch <| ExitHover "red")
         ] {
-            flax [ 
+            flax "squareOne" [ 
                 attrs.backgroundColor Colors.White; 
                 attrs.size { 
                     Width (fixedSize 50f)
@@ -123,7 +122,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 attrs.onHover <| onHover (dispatch <| Hover "pink")
                 attrs.onExit <| onHover (dispatch <| ExitHover "pink")
             ]
-            flax [ 
+            flax "squareTwo" [ 
                 attrs.backgroundColor Colors.White; 
                 attrs.size { 
                     Width (fixedSize 75f)
@@ -136,7 +135,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     BottomRight 10f
                 }
             ]
-            flax [ 
+            flax "squareThree" [ 
                 attrs.backgroundColor sq; 
                 attrs.size { 
                     Width (fixedSize 50f)
@@ -150,7 +149,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     All 5f
                 }
             ]
-            flax [ 
+            flax "squareFour" [ 
                 attrs.backgroundColor Colors.White; 
                 attrs.size { 
                     Width (fixedSize 50f)
@@ -176,7 +175,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             ] "bird"
         }
 
-        flax [
+        flax "text column" [
             attrs.direction TopToBottom
         ] {
             flaxText [
@@ -191,7 +190,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         match model.ModalState with
         | Closed -> empty
         | Open ->
-            flax [
+            flax "modal overlay" [
                 attrs.size {
                     Width (percent 1f)
                     Height (percent 1f)
@@ -201,7 +200,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 attrs.captureMode Capture
                 attrs.onHover <| onClick (dispatch CloseModal)
             ]
-            flax [
+            flax "modal body" [
                 attrs.backgroundColor Colors.Pink
                 attrs.size { 
                     Width (fixedSize 250f)

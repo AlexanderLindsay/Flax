@@ -822,7 +822,7 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
     let expandCollapseButtonConfigBase =
         [
             attrs.pad { All 5us }
-            attrs.size { Width (fixedSize 15f)}
+            attrs.size { Width (fixedSize 15f); Height (fixedSize 18f);}
         ]
     
     let expandCollapseButtonConfig =
@@ -948,7 +948,7 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
 let addDebugTitleRow title subtitle state =
     let containerConfig =
         [
-            attrs.size { Width fillSpace}
+            attrs.size { Width fillSpace }
             attrs.pad { All 5us }
             attrs.border { Bottom (1us, DebugColors.borderColor) }
         ]
@@ -1082,6 +1082,65 @@ let createDebugSidebar inbox (state: ElementContextState) (renderCommands: Rende
             renderCommands
             |> List.map (fun rc -> rc.Id, rc)
             |> Map.ofList
+        
+        let selectedRenderCommands =
+            state.DebugState.SelectedId
+            |> Option.bind (fun id ->
+                renderCommandsMap
+                |> Map.tryFind id
+            )
+            |> Option.map (fun rc ->
+                let debugBorderInner = {
+                    BorderColor = DebugModule.DebugColors.selectedDebugInnerColor
+                    BorderWidth = 1us
+                }
+                let debugBorderOuter = {
+                    BorderColor = DebugModule.DebugColors.selectedDebugOuterColor
+                    BorderWidth = 3us
+                }
+
+                let cornerRadius = {
+                    TopLeft = 0f
+                    TopRight = 0f
+                    BottomRight = 0f
+                    BottomLeft = 0f
+                }
+
+                [
+                    {
+                        Id = { Name = Some <| Option.defaultValue "" rc.Id.Name + "_debugBorderOuter"; SequenceNumber = rc.Id.SequenceNumber };
+                        BoundingBox = rc.BoundingBox;
+                        RenderType = Border { 
+                            Borders = {
+                                LeftBorder = debugBorderOuter
+                                RightBorder = debugBorderOuter
+                                TopBorder = debugBorderOuter
+                                BottomBorder = debugBorderOuter
+                            };
+                            CornerRadius = cornerRadius
+                        }
+                    }
+                    {
+                        Id = { Name = Some <| Option.defaultValue "" rc.Id.Name + "_debugBorderInner"; SequenceNumber = rc.Id.SequenceNumber };
+                        BoundingBox = 
+                            {
+                                X = rc.BoundingBox.X + 1f
+                                Y = rc.BoundingBox.Y + 1f
+                                Width = rc.BoundingBox.Width - 2f
+                                Height = rc.BoundingBox.Height - 2f
+                            }
+                        RenderType = Border { 
+                            Borders = {
+                                LeftBorder = debugBorderInner
+                                RightBorder = debugBorderInner
+                                TopBorder = debugBorderInner
+                                BottomBorder = debugBorderInner
+                            };
+                            CornerRadius = cornerRadius
+                        }
+                    }
+                ]
+            )
 
         let debugSidebarId = createId state.SequenceNumber <| Some "debug_sidebar"
 
@@ -1115,10 +1174,10 @@ let createDebugSidebar inbox (state: ElementContextState) (renderCommands: Rende
             |> finalize
             |> (fun ds -> ds.Tree)
         
-        state, Some debugTree
+        state, Some debugTree, selectedRenderCommands
 
     | false ->
-        state, None
+        state, None, None
 
 let handleMouseState pointerState previousPointerState tree layout =
     layout
@@ -1234,7 +1293,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             
             handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState finalizedState.Tree layout
 
-            let (finalState, debugSidebar) = createDebugSidebar inbox finalizedState layout
+            let (finalState, debugSidebar, selectedBorder) = createDebugSidebar inbox finalizedState layout
             let debugLayoutCommands = 
                 debugSidebar
                 |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y))
@@ -1246,7 +1305,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             )
             
             let layoutWithDebug = 
-                layout
+                layout @ (Option.defaultValue [] selectedBorder)
                 |> List.append debugLayoutCommands
 
             channel.Reply layoutWithDebug
