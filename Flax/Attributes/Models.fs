@@ -62,7 +62,8 @@ type Attributes
     | BackgroundColor of Color
     | CornerRadius of CornerRadius
     | Custom of (BoundingBox -> unit)
-    | Clip of vertical: bool * horizontal: bool
+    | ClipVertical
+    | ClipHorizontal
     | Borders of BorderData
     | OnHover of (PointerState -> unit)
     | OnExit of (PointerState -> unit)

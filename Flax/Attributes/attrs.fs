@@ -58,6 +58,12 @@ module attrs =
     let custom handler =
         Custom handler
     
+    let clipHorizontal =
+        ClipHorizontal
+    
+    let clipVertical =
+        ClipVertical
+    
     let border = BorderBuilder ()
 
     let cornerRadius = CornerRadiusBuilder (fun cr -> Attributes.CornerRadius cr)

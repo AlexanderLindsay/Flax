@@ -128,6 +128,20 @@ let containerToCommands id (container: ContainerElementConfig) box =
         }
     ]
 
+let scissorStart id box =
+    {
+        Id = id
+        BoundingBox = box;
+        RenderType = ScissorStart;
+    }
+
+let scissorEnd id box =
+    {
+        Id = id
+        BoundingBox = box;
+        RenderType = ScissorEnd;
+    }
+
 let renderContainer renderChild (x,y) container element tree =
     let layout = container.Layout
     let padding = layout.Padding
@@ -206,8 +220,10 @@ let renderContainer renderChild (x,y) container element tree =
             }
 
         finalX, finalY, [
+            if container.ClipHorizontal || container.ClipVertical then scissorStart element.ElementId box
             yield! containerToCommands element.ElementId container box
             yield! renderChildren
+            if container.ClipHorizontal || container.ClipVertical then scissorEnd element.ElementId box
         ]
 
 let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree renderFloating =

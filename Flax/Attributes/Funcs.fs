@@ -76,9 +76,12 @@ let handleAttributes config attribute =
     | CaptureMode mode ->
         config
         |> updateFloating (fun f -> { f with CaptureMode = mode })
+    | ClipHorizontal ->
+        { config with ClipHorizontal = true }
+    | ClipVertical ->
+        { config with ClipVertical = true }
     | Custom handler ->
         { config with Custom = Some handler }
-    | _ -> config
 
 let buildContainerConfig attributes =
     attributes

@@ -32,8 +32,8 @@ let peek =
     | [] -> None
 
 let clamp minValue maxValue value =
-    max minValue value
-    |> min maxValue
+    min maxValue value
+    |> max minValue
 
 let checkInBox (box: BoundingBox) (position: Vector2) =
     let x = box.X <= position.X && (box.X + box.Width) >= position.X

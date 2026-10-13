@@ -53,6 +53,8 @@ type ContainerElementConfig =
         Borders: BorderData;
         CornerRadius: CornerRadius;
         Floating: FloatingConfig option;
+        ClipHorizontal: bool;
+        ClipVertical: bool;
         Custom: (BoundingBox -> unit) option;
         OnHover: (PointerState -> unit) option;
         OnExit: (PointerState -> unit) option;
@@ -136,6 +138,8 @@ let emptyContainerConfig =
         BackgroundColor = Colors.Transparent;
         Borders = emptyBorders;
         CornerRadius = emptyCornerRadius;
+        ClipHorizontal = false;
+        ClipVertical = false;
         Custom = None;
         Floating = None;
         OnHover = None;

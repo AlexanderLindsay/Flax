@@ -178,9 +178,13 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         flax "text column" [
             attrs.direction TopToBottom
         ] {
-            flaxText [
-                txt.fontColor Colors.White
-            ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
+            flaxA [
+                attrs.pad { Bottom 5us }
+            ] {
+                flaxText [
+                    txt.fontColor Colors.White
+                ] "Hello World! moremoremoretexttexttext extra text more text more text, more text, hello"
+            }
 
             flaxText [
                 txt.fontColor Colors.White

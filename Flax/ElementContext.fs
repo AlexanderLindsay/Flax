@@ -126,6 +126,8 @@ type AxisMethods =
         CheckAlongAxis: LayoutConfig -> bool
         GetSizeAxis: LayoutConfig -> SizingAxis
         UpdateElementSize: ElementTree -> ElementId -> float32 -> ElementTree
+        IsClipped: Element -> bool
+        IsClippedOffAxis: Element -> bool
     }
 
 let rec shrink axis tree sizeToDistribute resizableElements =
@@ -386,9 +388,16 @@ let growAndShrink axis tree =
                 |> List.fold (fun t child ->
                     let childLayout = getLayout child
                     let childSizeAxis = axis.GetSizeAxis childLayout
-                    let minSize = child.Dimensions.MinWidth
-                    let childSize = child.Dimensions.Width
-                    let maxSize = parentSize - parentPadding
+                    let minSize = axis.GetMinSize child
+                    let childSize = axis.GetSize child
+                    let maxSize = 
+                        parentSize - parentPadding
+                        |> fun ms ->
+                            match axis.IsClippedOffAxis parent with
+                            | true -> 
+                                //scroll containers grow to size of inner content, not parent content
+                                max growShrinkData'.InnerContentSize ms
+                            | false -> ms
 
                     let growChildSize = 
                         match childSizeAxis with
@@ -405,8 +414,13 @@ let growAndShrink axis tree =
                 let sizeToDistribute = parentSize - parentPadding - innerContentSize;
                 match sizeToDistribute < 0f with
                 | true -> // not enough space - compress children
-                    let (shrunkenTree, _, _) = shrink axis finalTree sizeToDistribute growShrinkData'.ResizableElements
-                    shrunkenTree
+                    //skip if element is clipped in this direction
+                    let isClipped = axis.IsClipped parent
+                    match isClipped with
+                    | true -> finalTree
+                    | false ->
+                        let (shrunkenTree, _, _) = shrink axis finalTree sizeToDistribute growShrinkData'.ResizableElements
+                        shrunkenTree
                 | false -> // distribute extra space
                     let elementsToGrow = 
                         growShrinkData'.ResizableElements
@@ -446,6 +460,16 @@ let growAndShrinkXAxis tree =
                 { e with Dimensions.Width = size }
             )
         )
+        IsClipped = (fun e ->
+            match e.ElementType with
+            | Container config -> config.ClipHorizontal
+            | _ -> false
+        )
+        IsClippedOffAxis = (fun e ->
+            match e.ElementType with
+            | Container config -> config.ClipVertical
+            | _ -> false
+        )
     }
     growAndShrink axis tree
 
@@ -471,6 +495,16 @@ let growAndShrinkYAxis tree =
             |> updateElement elementId (fun _ e ->
                 { e with Dimensions.Height = size }
             )
+        )
+        IsClipped = (fun e ->
+            match e.ElementType with
+            | Container config -> config.ClipVertical
+            | _ -> false
+        )
+        IsClippedOffAxis = (fun e ->
+            match e.ElementType with
+            | Container config -> config.ClipHorizontal
+            | _ -> false
         )
     }
     growAndShrink axis tree
@@ -543,11 +577,23 @@ let propagateHeightsUpwards tree =
         match getElement currentTree elementId with
         | None -> currentTree
         | Some element ->
-            let layout = getLayout element
+            //skip elements that are not containers with children
+            let childIdCount = 
+                getChildElementIds elementId currentTree
+                |> List.length
 
-            match layout.Sizing.Height with
-            | Fixed _ -> currentTree //don't change height if fixed (might need adjustment once scrolling is added)
-            | _ -> 
+            match childIdCount with
+            | 0 -> currentTree
+            | _ ->
+                let layout = getLayout element
+
+                let minHeight, maxHeight =
+                    match layout.Sizing.Height with
+                    | Fixed f -> f, f
+                    | Grow (m, x) -> m, x
+                    | Fit (m, x) -> m, x
+                    | Percent p -> 0f, 0f
+
                 match layout.Direction with
                 | LeftToRight ->
                     let maxChildHeight = 
@@ -556,8 +602,7 @@ let propagateHeightsUpwards tree =
                             getElement currentTree childId
                         )
                         |> Seq.map (fun childElement ->
-                            let childLayout = getLayout childElement
-                            float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                            float32 layout.Padding.Top + childElement.Dimensions.Height + float32 layout.Padding.Bottom
                         )
                         |> (fun s ->
                             if Seq.isEmpty s then Seq.ofList [0f] else s
@@ -565,7 +610,8 @@ let propagateHeightsUpwards tree =
                         |> Seq.max
                     currentTree
                     |> updateElement elementId (fun t e ->
-                        { e with Dimensions.Height = max maxChildHeight e.Dimensions.Height }
+                        let newHeight = max maxChildHeight e.Dimensions.Height
+                        { e with Dimensions.Height = clamp minHeight maxHeight newHeight }
                     )
                 | TopToBottom ->
                     let children = 
@@ -576,8 +622,7 @@ let propagateHeightsUpwards tree =
                             getElement currentTree childId
                         )
                         |> Seq.map (fun childElement ->
-                            let childLayout = getLayout childElement
-                            float32 childLayout.Padding.Top + childElement.Dimensions.Height + float32 childLayout.Padding.Bottom
+                            float32 childElement.Dimensions.Height
                         )
                         |> Seq.sum
                     let gapSize =
@@ -585,9 +630,10 @@ let propagateHeightsUpwards tree =
                         |> Seq.length
                         |> max 0
                         |> fun c -> float32 c * float32 layout.Gap
+                    let contentHeight = float32 layout.Padding.Top + float32 layout.Padding.Bottom + childHeights + gapSize
                     currentTree
                     |> updateElement elementId (fun t e ->
-                        { e with Dimensions.Height = childHeights + e.Dimensions.Height + gapSize }
+                        { e with Dimensions.Height = clamp minHeight maxHeight contentHeight }
                     )
     ) tree
 
@@ -907,20 +953,18 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         | TextElement textData ->
             let textContainerConfig =
                 [
-                    attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 15us; }
+                    attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 5us; }
                     attrs.backgroundColor rowColor
                     attrs.size {
                         Width fillSpace
-                        Height (fito (Some 25f) None)
                     }
                 ]
                 |> Attributes.Funcs.buildContainerConfig
-            (fun s ->
+            fun s ->
                 s
                 |> openContainerElement textContainerConfig
                 |> addTextElement textConfig (sprintf "\"%s\"" textData.RawText)
                 |> closeOpenElement
-            )
         | _ -> id
 
     state
@@ -940,6 +984,7 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
                 Width fillSpace; 
                 Height (fixedSize (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
             } 
+            attrs.clipVertical
             attrs.direction TopToBottom
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -976,7 +1021,7 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
     )
 
     sourceTree
-    |> depthFirstFold folder (debugState', 0)
+    |> foldTree folder (debugState', 0)
     |> fst
     |> closeOpenElement
 
@@ -1081,6 +1126,7 @@ let addDebugDetailSection renderCommandsMap state =
                 Width fillSpace
                 Height (fixedSize DEBUG_PROPERTIES_HEIGHT)
             }
+            attrs.clipVertical
             attrs.backgroundColor DebugColors.backgroundColor
             // attrs.attachTo Root
             // attrs.attachPointElement LeftBottom

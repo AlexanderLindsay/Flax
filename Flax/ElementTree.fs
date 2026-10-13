@@ -129,13 +129,15 @@ let breadthFirstSearch tree =
 
 let rec dfs_traverse mark test fanout node =
 
-    seq {
-        match node |> test with
-        | true ->
-            yield node |> tap mark
+    match node |> test with
+    | true ->
+        mark node
+        seq {
             yield! node |> fanout |> Seq.collect (dfs_traverse mark test fanout)
-        | _ -> ()
-    }
+            yield node
+        }
+    | false ->
+        Seq.empty
 
 let depthFirstSearch tree =
     let visited = HashSet()
@@ -150,7 +152,7 @@ let depthFirstSearch tree =
 
     dfs_traverse mark test fanout tree.Root
 
-let rec dff_traverse mark test fanout folder path state node =
+let rec ft_traverse mark test fanout folder path state node =
 
     match node |> test with
     | true ->
@@ -166,11 +168,11 @@ let rec dff_traverse mark test fanout folder path state node =
         | false -> state'
         | true ->
             children
-            |> Seq.fold (fun st node -> dff_traverse mark test fanout folder path' st node ) state'
+            |> Seq.fold (fun st node -> ft_traverse mark test fanout folder path' st node ) state'
     | false ->
         state
 
-let depthFirstFold folder initialState tree =
+let foldTree folder initialState tree =
     let visited = HashSet()
 
     let toId (elementId: ElementId) = elementId
@@ -181,4 +183,4 @@ let depthFirstFold folder initialState tree =
     let mark = toId >> visited.Add >> ignore
     let test = toId >> visited.Contains >> not
 
-    dff_traverse mark test fanout folder [] initialState tree.Root
+    ft_traverse mark test fanout folder [] initialState tree.Root
