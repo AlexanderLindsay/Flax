@@ -1110,7 +1110,7 @@ let addDebugDetailRow title value state =
         |> closeOpenElement
 
 
-let addDebugDetailSection renderCommandsMap state =
+let addDebugDetailSection renderCommandsMap tree state =
     let name = 
         state.DebugState.SelectedId
         |> Option.bind (fun id -> id.Name)
@@ -1148,12 +1148,57 @@ let addDebugDetailSection renderCommandsMap state =
             sprintf "%A" rc.BoundingBox
         )
     
+    let layout =
+        state.DebugState.SelectedId
+        |> Option.bind (fun id -> 
+            getElement tree id
+        )
+        |> Option.map (fun e ->
+            let layout = getLayout e
+            layout
+        )
+    
+    let layoutDirection =
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Direction
+        )
+    
+    let sizing = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "width: %A\nheight: %A" l.Sizing.Width l.Sizing.Height
+        )
+
+    let padding = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Padding
+        )
+
+    let gap = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Gap
+        )
+
+    let alignment = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.ChildAlignment
+        )
+    
     state
     |> openContainerElement sectionConfig
     |> addDebugTitleRow "Layout Config" name
     |> addDebugDetailRow "Name" name
     |> addDebugDetailRow "Number" num
     |> addDebugDetailRow "Bounding Box" boundingBox
+    |> addDebugDetailRow "Layout Direction" layoutDirection
+    |> addDebugDetailRow "Sizing" sizing
+    |> addDebugDetailRow "Padding" padding
+    |> addDebugDetailRow "Gap" gap
+    |> addDebugDetailRow "Alignment" alignment
     |> closeOpenElement
 
 let createDebugSidebar inbox (state: ElementContextState) (renderCommands: RenderCommand list) =
@@ -1250,7 +1295,7 @@ let createDebugSidebar inbox (state: ElementContextState) (renderCommands: Rende
         
         let debugTree = 
             debugState
-            |> addDebugDetailSection renderCommandsMap
+            |> addDebugDetailSection renderCommandsMap state.Tree
             |> closeOpenElements
             |> finalize
             |> (fun ds -> ds.Tree)
