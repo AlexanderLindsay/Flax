@@ -15,12 +15,14 @@
     <Compile Include="Attributes/Builders.fs" />
     <Compile Include="Attributes/Funcs.fs" />
     <Compile Include="Attributes/attrs.fs" />
-    <Compile Include="Element.fs" />
-    <Compile Include="ElementTree.fs" />
-    <Compile Include="RenderCommand.fs" />
-    <Compile Include="DebugModule.fs" />
-    <Compile Include="ElementContext.fs" />
-    <Compile Include="ElementBuilder.fs" />
+    <Compile Include="Element/Element.fs" />
+    <Compile Include="Element/ElementTree.fs" />
+    <Compile Include="Element/RenderCommand.fs" />
+    <Compile Include="Element/ElementContextModels.fs" />
+    <Compile Include="Element/OpenElementFuncs.fs" />
+    <Compile Include="Element/DebugModule.fs" />
+    <Compile Include="Element/ElementContext.fs" />
+    <Compile Include="Element/ElementBuilder.fs" />
   </ItemGroup>
 
 </Project>

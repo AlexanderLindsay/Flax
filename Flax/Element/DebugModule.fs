@@ -1,0 +1,507 @@
+module Flax.DebugModule
+
+open Element
+open ElementTreeModule
+open ColorModule
+open ElementContextModels
+open Flax.Attributes.Models
+open Flax.Attributes.Configs
+open Flax.Attributes.Setup
+open OpenElementFuncs
+open RenderCommands
+
+let DEBUG_WIDTH = 400f
+let DEBUG_PROPERTIES_HEIGHT = 300f
+
+module DebugColors = 
+    let backgroundColor = Colors.Custom 68 17 81 255
+    let evenRowColor = Colors.Custom 20 20 20 255
+    let oddRowColor = Colors.Custom 75 75 75 255
+    let borderColor = Colors.Custom 200 200 200 255
+    let textColor = Colors.Custom 200 200 200 255
+    let subtitleColor = Colors.Custom 150 150 150 255
+    let selectedDebugInnerColor = Colors.Custom 200 25 25 255
+    let selectedDebugOuterColor = Colors.Custom 200 200 200 255
+
+let initDebugState = 
+    {
+        ShowDebug = false;
+        SelectedId = None
+        ElementStates = Map.empty
+    }
+
+let toggleElementExpandState elementId (elements: ElementStateMap) =
+    elements
+    |> Map.change elementId (fun ele ->
+        ele
+        |> Option.map (fun es -> 
+            { es with IsExpanded = not es.IsExpanded }
+        )
+        |> Option.defaultValue { ElementId = elementId; IsExpanded = false }
+        |> Some
+    )
+
+let updateDebugModel msg state =
+    match msg with
+    | SelectElement elementId ->
+        { state with SelectedId = Some elementId }
+    | Deselect ->
+        { state with SelectedId = None }
+    | ToggleExpandElement elementId ->
+        { state with ElementStates = toggleElementExpandState elementId state.ElementStates }
+
+//**************************
+//render debug model functions
+//**************************
+
+let renderDebugExpandCollapseButton post elementId hasChildren debugElementStates state =
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+
+    let toggleExpand = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then post (DebugUpdate <| ToggleExpandElement elementId) else ()
+    )
+
+    let expandCollapseButtonConfigBase =
+        [
+            attrs.pad { All 5us }
+            attrs.size { Width (fixedSize 15f); Height (fixedSize 18f);}
+        ]
+    
+    let expandCollapseButtonConfig =
+        expandCollapseButtonConfigBase @ [
+            attrs.border {
+                All (1us, DebugColors.borderColor)
+            }
+            attrs.onHover toggleExpand
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    
+    let squareConfig =
+        [
+            attrs.size { Width (fixedSize 5f); Height (fixedSize 5f)}
+            attrs.backgroundColor DebugColors.borderColor
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    
+    let expandCollapseButtonConfigSquare =
+        expandCollapseButtonConfigBase
+        |> Attributes.Funcs.buildContainerConfig
+
+    let buttonText = 
+        debugElementStates
+        |> Map.tryFind elementId
+        |> Option.map (fun d -> if d.IsExpanded then "-" else "+")
+        |> Option.defaultValue "-"
+
+    match hasChildren with
+    | false -> 
+        state
+        |> openContainerElement expandCollapseButtonConfigSquare
+        |> openContainerElement squareConfig
+        |> closeOpenElement
+        |> closeOpenElement
+    | true ->
+        state
+        |> openContainerElement expandCollapseButtonConfig
+        |> addTextElement textConfig buttonText
+        |> closeOpenElement
+
+let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren (element: Element) =
+    let rowLeftPadding = 5us + (uint16 depth * 15us)
+    let rowColor = if index % 2 = 0 then DebugColors.evenRowColor else DebugColors.oddRowColor
+    let rowConfig = 
+        [
+            attrs.gap 10us
+            attrs.pad { Left rowLeftPadding; Top 5us; Right 5us; Bottom 5us; }
+            attrs.backgroundColor rowColor
+            attrs.size {
+                Width fillSpace
+                Height (fixedSize 25f)
+            }
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+
+    let setSelected = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectElement element.ElementId) else ()
+    )
+    
+    let rowLabelConfig = 
+        [
+            attrs.size { Width (growo None None)}
+            attrs.pad { All 5us }
+            attrs.onHover setSelected
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+    
+    let label =
+        element.ElementId.Name
+        |> Option.defaultValue (sprintf "%d" element.ElementId.SequenceNumber)
+    
+    let addTextDetail = 
+        match element.ElementType with
+        | TextElement textData ->
+            let textContainerConfig =
+                [
+                    attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 5us; }
+                    attrs.backgroundColor rowColor
+                    attrs.size {
+                        Width fillSpace
+                    }
+                ]
+                |> Attributes.Funcs.buildContainerConfig
+            fun s ->
+                s
+                |> openContainerElement textContainerConfig
+                |> addTextElement textConfig (sprintf "\"%s\"" textData.RawText)
+                |> closeOpenElement
+        | _ -> id
+
+    state
+    |> openContainerElement rowConfig
+    |> renderDebugExpandCollapseButton inbox.Post element.ElementId hasChildren debugElementStates
+    |> openContainerElement rowLabelConfig
+    |> addTextElement textConfig label
+    |> closeOpenElement
+    |> closeOpenElement
+    |> addTextDetail
+
+let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, RenderCommand>) (debugState: ElementContextState) =
+
+    let containerConfig =
+        [
+            attrs.size { 
+                Width fillSpace; 
+                Height (fixedSize (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
+            } 
+            attrs.clipVertical
+            attrs.direction TopToBottom
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let debugState' =
+        debugState
+        |> openContainerElement containerConfig
+
+    let debugElementStates = debugState.DebugState.ElementStates
+    let folder = (fun path p (id: ElementId) hasChildren ->
+        let s, i = p
+        let depth = List.length path
+        let rc =
+            renderCommandsMap
+            |> Map.tryFind id
+        let el =
+            getElement sourceTree id
+        
+        let renderElementPair = 
+            Option.map2 (fun r e -> r, e) rc el
+        match renderElementPair with
+        | None -> (s, i), false
+        | Some rep ->
+            let renderCommand, element = rep
+            let s' =
+                element
+                |> elementToDebugRow inbox s debugElementStates i depth hasChildren
+            let isExpanded =
+                debugElementStates
+                |> Map.tryFind id
+                |> Option.map (fun d -> d.IsExpanded)
+                |> Option.defaultValue true
+            (s', i + 1), isExpanded
+    )
+
+    sourceTree
+    |> foldTree folder (debugState', 0)
+    |> fst
+    |> closeOpenElement
+
+let addDebugTitleRow title subtitle state =
+    let containerConfig =
+        [
+            attrs.size { Width fillSpace }
+            attrs.pad { All 5us }
+            attrs.border { Bottom (1us, DebugColors.borderColor) }
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let subtitleContainerConfig =
+        [
+            attrs.size { Width (growo None None)}
+            attrs.alignX Right
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+
+    let subtitleConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.subtitleColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+    
+    state
+    |> openContainerElement containerConfig
+    |> addTextElement textConfig title
+    |> (fun s ->
+        match subtitle with
+        | None -> s
+        | Some subtitleText ->
+            s
+            |> openContainerElement subtitleContainerConfig
+            |> addTextElement subtitleConfig subtitleText
+            |> closeOpenElement
+    )
+    |> closeOpenElement
+
+let addDebugDetailRow title value state =
+    match value with
+    | None -> state
+    | Some v ->
+        let rowConfig =
+            [
+                attrs.size { Width fillSpace}
+                attrs.pad { All 5us }
+                attrs.gap 5us
+            ]
+            |> Attributes.Funcs.buildContainerConfig 
+
+        let titleConfig =
+            [
+                attrs.alignX Right
+            ]
+            |> Attributes.Funcs.buildContainerConfig 
+
+        let valueConfig =
+            [
+            ]
+            |> Attributes.Funcs.buildContainerConfig 
+
+        let textConfig =
+            [
+                txt.fontId "default"
+                txt.fontColor DebugColors.textColor
+            ]
+            |> Attributes.Funcs.buildTextConfig
+        
+        state
+        |> openContainerElement rowConfig
+        |> openContainerElement titleConfig
+        |> addTextElement textConfig title
+        |> closeOpenElement
+        |> openContainerElement valueConfig
+        |> addTextElement textConfig v
+        |> closeOpenElement
+        |> closeOpenElement
+
+
+let addDebugDetailSection renderCommandsMap tree state =
+    let name = 
+        state.DebugState.SelectedId
+        |> Option.bind (fun id -> id.Name)
+    
+    let num =
+        state.DebugState.SelectedId
+        |> Option.map (fun id -> sprintf "%d" id.SequenceNumber)
+
+    let sectionConfig =
+        [
+            attrs.id "debug details"
+            attrs.size { 
+                Width fillSpace
+                Height (fixedSize DEBUG_PROPERTIES_HEIGHT)
+            }
+            attrs.clipVertical
+            attrs.backgroundColor DebugColors.backgroundColor
+            // attrs.attachTo Root
+            // attrs.attachPointElement LeftBottom
+            // attrs.attachPointTarget LeftBottom
+            attrs.direction TopToBottom
+            attrs.border { Top (1us, DebugColors.borderColor) }
+            // attrs.ZIndex 1s
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+    
+    
+    let boundingBox = 
+        state.DebugState.SelectedId
+        |> Option.bind (fun id -> 
+            renderCommandsMap
+            |> Map.tryFind id
+        )
+        |> Option.map (fun rc ->
+            sprintf "%A" rc.BoundingBox
+        )
+    
+    let layout =
+        state.DebugState.SelectedId
+        |> Option.bind (fun id -> 
+            getElement tree id
+        )
+        |> Option.map (fun e ->
+            let layout = getLayout e
+            layout
+        )
+    
+    let layoutDirection =
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Direction
+        )
+    
+    let sizing = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "width: %A\nheight: %A" l.Sizing.Width l.Sizing.Height
+        )
+
+    let padding = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Padding
+        )
+
+    let gap = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.Gap
+        )
+
+    let alignment = 
+        layout
+        |> Option.map (fun l ->
+            sprintf "%A" l.ChildAlignment
+        )
+    
+    state
+    |> openContainerElement sectionConfig
+    |> addDebugTitleRow "Layout Config" name
+    |> addDebugDetailRow "Name" name
+    |> addDebugDetailRow "Number" num
+    |> addDebugDetailRow "Bounding Box" boundingBox
+    |> addDebugDetailRow "Layout Direction" layoutDirection
+    |> addDebugDetailRow "Sizing" sizing
+    |> addDebugDetailRow "Padding" padding
+    |> addDebugDetailRow "Gap" gap
+    |> addDebugDetailRow "Alignment" alignment
+    |> closeOpenElement
+
+let createDebugSidebar inbox finalize (state: ElementContextState) (renderCommands: RenderCommand list) =
+    match state.DebugState.ShowDebug with
+    | true ->
+        let renderCommandsMap =
+            renderCommands
+            |> List.map (fun rc -> rc.Id, rc)
+            |> Map.ofList
+        
+        let selectedRenderCommands =
+            state.DebugState.SelectedId
+            |> Option.bind (fun id ->
+                renderCommandsMap
+                |> Map.tryFind id
+            )
+            |> Option.map (fun rc ->
+                let debugBorderInner = {
+                    BorderColor = DebugColors.selectedDebugInnerColor
+                    BorderWidth = 1us
+                }
+                let debugBorderOuter = {
+                    BorderColor = DebugColors.selectedDebugOuterColor
+                    BorderWidth = 3us
+                }
+
+                let cornerRadius = {
+                    TopLeft = 0f
+                    TopRight = 0f
+                    BottomRight = 0f
+                    BottomLeft = 0f
+                }
+
+                [
+                    {
+                        Id = { Name = Some <| Option.defaultValue "" rc.Id.Name + "_debugBorderOuter"; SequenceNumber = rc.Id.SequenceNumber };
+                        BoundingBox = rc.BoundingBox;
+                        RenderType = Border { 
+                            Borders = {
+                                LeftBorder = debugBorderOuter
+                                RightBorder = debugBorderOuter
+                                TopBorder = debugBorderOuter
+                                BottomBorder = debugBorderOuter
+                            };
+                            CornerRadius = cornerRadius
+                        }
+                    }
+                    {
+                        Id = { Name = Some <| Option.defaultValue "" rc.Id.Name + "_debugBorderInner"; SequenceNumber = rc.Id.SequenceNumber };
+                        BoundingBox = 
+                            {
+                                X = rc.BoundingBox.X + 1f
+                                Y = rc.BoundingBox.Y + 1f
+                                Width = rc.BoundingBox.Width - 2f
+                                Height = rc.BoundingBox.Height - 2f
+                            }
+                        RenderType = Border { 
+                            Borders = {
+                                LeftBorder = debugBorderInner
+                                RightBorder = debugBorderInner
+                                TopBorder = debugBorderInner
+                                BottomBorder = debugBorderInner
+                            };
+                            CornerRadius = cornerRadius
+                        }
+                    }
+                ]
+            )
+
+        let debugSidebarId = createId state.SequenceNumber <| Some "debug_sidebar"
+
+        let sidebarConfig = 
+            [
+                attrs.size {
+                    Width (fixedSize DEBUG_WIDTH)
+                    Height (fixedSize state.Height)
+                }
+                attrs.direction TopToBottom
+                attrs.backgroundColor DebugColors.backgroundColor
+            ]
+            |> Attributes.Funcs.buildContainerConfig 
+
+        let sidebar = 
+            Element.element sidebarConfig debugSidebarId
+
+        let debugState = 
+            { state with
+                SequenceNumber = state.SequenceNumber + 1;
+                Tree = createTree sidebar;
+                OpenElements = [sidebar];
+            }
+            |> addDebugTitleRow "Debug Tools" None
+            |> createDebugElements inbox state.Tree renderCommandsMap
+        
+        let debugTree = 
+            debugState
+            |> addDebugDetailSection renderCommandsMap state.Tree
+            |> closeOpenElements
+            |> finalize
+            |> (fun ds -> ds.Tree)
+        
+        state, Some debugTree, selectedRenderCommands
+
+    | false ->
+        state, None, None
