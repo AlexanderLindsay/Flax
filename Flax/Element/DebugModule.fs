@@ -22,6 +22,10 @@ module DebugColors =
     let subtitleColor = Colors.Custom 150 150 150 255
     let selectedDebugInnerColor = Colors.Custom 200 25 25 255
     let selectedDebugOuterColor = Colors.Custom 200 200 200 255
+    let rectangeTypeColor = Colors.Custom 240 140 40 255 
+    let borderTypeColor = Colors.Custom 40 140 240 255 
+    let textTypeColor = Colors.Custom 240 40 240 255 
+    let imageTypeColor = Colors.Custom 80 245 40 255 
 
 let initDebugState = 
     {
@@ -53,6 +57,27 @@ let updateDebugModel msg state =
 //**************************
 //render debug model functions
 //**************************
+
+let renderDebugLabelBox color text state =
+    let boxConfig =
+        [
+            attrs.backgroundColor color
+            attrs.pad { All 2us }
+            attrs.cornerRadius { All 2f }
+        ]
+        |> Attributes.Funcs.buildContainerConfig
+
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+
+    state
+    |> openContainerElement boxConfig
+    |> addTextElement textConfig text
+    |> closeOpenElement
 
 let renderDebugExpandCollapseButton post elementId hasChildren debugElementStates state =
     let textConfig =
@@ -111,6 +136,52 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
         |> addTextElement textConfig buttonText
         |> closeOpenElement
 
+let addTextDetail rowLeftPadding rowColor element state =
+    
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+
+    match element.ElementType with
+    | TextElement textData ->
+        let textContainerConfig =
+            [
+                attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 5us; }
+                attrs.backgroundColor rowColor
+                attrs.size {
+                    Width fillSpace
+                }
+            ]
+            |> Attributes.Funcs.buildContainerConfig
+        state
+        |> openContainerElement textContainerConfig
+        |> addTextElement textConfig (sprintf "\"%s\"" textData.RawText)
+        |> closeOpenElement
+    | _ -> state
+
+let addTypeLabels element state =
+    match element.ElementType with
+    | Container contData ->
+        let hasBorders = 
+            contData.Borders.BottomBorder.BorderWidth > 0us
+            || contData.Borders.TopBorder.BorderWidth > 0us
+            || contData.Borders.LeftBorder.BorderWidth > 0us
+            || contData.Borders.RightBorder.BorderWidth > 0us
+        
+        state
+        |> renderDebugLabelBox DebugColors.rectangeTypeColor "Rectangle"
+        |> fun s ->
+            if hasBorders then renderDebugLabelBox DebugColors.borderTypeColor "Border" s else s
+    | TextElement _ ->
+        state
+        |> renderDebugLabelBox DebugColors.textTypeColor "Text"
+    | ImageElement imageData ->
+        state
+        |> renderDebugLabelBox DebugColors.imageTypeColor "Image"
+
 let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren (element: Element) =
     let rowLeftPadding = 5us + (uint16 depth * 15us)
     let rowColor = if index % 2 = 0 then DebugColors.evenRowColor else DebugColors.oddRowColor
@@ -141,6 +212,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         [
             attrs.size { Width (growo None None)}
             attrs.pad { All 5us }
+            attrs.gap 15us
             attrs.onHover setSelected
         ]
         |> Attributes.Funcs.buildContainerConfig
@@ -149,33 +221,15 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         element.ElementId.Name
         |> Option.defaultValue (sprintf "%d" element.ElementId.SequenceNumber)
     
-    let addTextDetail = 
-        match element.ElementType with
-        | TextElement textData ->
-            let textContainerConfig =
-                [
-                    attrs.pad { Left (rowLeftPadding + 20us); Top 5us; Right 5us; Bottom 5us; }
-                    attrs.backgroundColor rowColor
-                    attrs.size {
-                        Width fillSpace
-                    }
-                ]
-                |> Attributes.Funcs.buildContainerConfig
-            fun s ->
-                s
-                |> openContainerElement textContainerConfig
-                |> addTextElement textConfig (sprintf "\"%s\"" textData.RawText)
-                |> closeOpenElement
-        | _ -> id
-
     state
     |> openContainerElement rowConfig
     |> renderDebugExpandCollapseButton inbox.Post element.ElementId hasChildren debugElementStates
     |> openContainerElement rowLabelConfig
     |> addTextElement textConfig label
+    |> addTypeLabels element
     |> closeOpenElement
     |> closeOpenElement
-    |> addTextDetail
+    |> addTextDetail rowLeftPadding rowColor element
 
 let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, RenderCommand>) (debugState: ElementContextState) =
 
@@ -349,11 +403,14 @@ let addDebugDetailSection renderCommandsMap tree state =
             sprintf "%A" rc.BoundingBox
         )
     
-    let layout =
+    let element =
         state.DebugState.SelectedId
         |> Option.bind (fun id -> 
             getElement tree id
         )
+    
+    let layout =
+        element
         |> Option.map (fun e ->
             let layout = getLayout e
             layout
@@ -391,6 +448,13 @@ let addDebugDetailSection renderCommandsMap tree state =
     
     state
     |> openContainerElement sectionConfig
+    |> (fun s -> 
+        match element with
+        | Some e ->
+            s
+            |> addTypeLabels e
+        | None -> s
+    )
     |> addDebugTitleRow "Layout Config" name
     |> addDebugDetailRow "Name" name
     |> addDebugDetailRow "Number" num
