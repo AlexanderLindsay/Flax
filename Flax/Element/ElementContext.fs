@@ -8,7 +8,6 @@ open Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
 open DebugModule
-open Flax.Attributes.Setup
 open ElementContextModels
 open OpenElementFuncs
 
@@ -632,6 +631,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             DebugState = initDebugState
             Width = width
             Height = height
+            ScrollOffsets = Map.empty
         }
 
     static let updateElementContext inbox state msg =
@@ -651,6 +651,8 @@ type ElementContext (measureFont, pointerState, width, height) =
             closeOpenElement state
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
+        | UpdateScroll sd ->
+            state
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
@@ -714,6 +716,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 DebugState = state.DebugState
                 Width = state.Width
                 Height = state.Height
+                ScrollOffsets = finalState.ScrollOffsets
             }
 
     let agent = MailboxProcessor.Start(fun inbox ->

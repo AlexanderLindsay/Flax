@@ -6,6 +6,7 @@ open ElementTreeModule
 open RenderCommands
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
+open System.Numerics
 
 type ElementDebugState =
     {
@@ -21,6 +22,14 @@ type DebugModel =
     }
 and ElementStateMap = Map<ElementId, ElementDebugState>
 
+type ElementScrollOffset = {
+    Offset: Vector2;
+    ScrollContainerDimensions: ElementDimensions;
+    ContentDimensions: ElementDimensions;
+    ClipHorizontal: bool;
+    ClipVertical: bool;
+}
+
 type ElementContextState = {
     SequenceNumber: int;
     Tree: ElementTree;
@@ -32,12 +41,14 @@ type ElementContextState = {
     DebugState: DebugModel;
     Width: float32;
     Height: float32;
+    ScrollOffsets: Map<ElementId, ElementScrollOffset>
 }
 
 type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
     | SetPointerState of PointerState
+    | UpdateScroll of ScrollData
     | AddTextElement of TextElementConfig * string
     | AddImageElement of ImageElementConfig
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>

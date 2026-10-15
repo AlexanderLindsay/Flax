@@ -3,11 +3,9 @@ module Flax.OpenElementFuncs
 open Element
 open FontMeasurement
 open ElementTreeModule
-open RenderCommands
 open Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
-open Flax.Attributes.Setup
 open ElementContextModels
 
 let clampSize axis size =
@@ -147,9 +145,27 @@ let openContainerElement (elementConfig: ContainerElementConfig) (state: Element
 
     let element = Element.element elementConfig id
 
+    let scrollOffsets = 
+        match elementConfig.ClipHorizontal || elementConfig.ClipVertical with
+        | false -> state.ScrollOffsets
+        | true ->
+            state.ScrollOffsets
+            |> Map.change id (fun existing ->
+                existing
+                |> Option.defaultValue {
+                    Offset = vec 0f 0f;
+                    ScrollContainerDimensions = element.Dimensions;
+                    ContentDimensions = element.Dimensions;
+                    ClipHorizontal = elementConfig.ClipHorizontal;
+                    ClipVertical = elementConfig.ClipVertical;
+                }
+                |> Some
+            )
+
     { state with
         OpenElements = element :: state.OpenElements
         SequenceNumber = state.SequenceNumber + 1
+        ScrollOffsets = scrollOffsets
     }
 
 // distribute width or height depending on layout

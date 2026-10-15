@@ -421,12 +421,8 @@ let addDebugDetailSection renderCommandsMap tree state =
             }
             attrs.clipVertical
             attrs.backgroundColor DebugColors.backgroundColor
-            // attrs.attachTo Root
-            // attrs.attachPointElement LeftBottom
-            // attrs.attachPointTarget LeftBottom
             attrs.direction TopToBottom
             attrs.border { Top (1us, DebugColors.borderColor) }
-            // attrs.ZIndex 1s
         ]
         |> Attributes.Funcs.buildContainerConfig 
     
