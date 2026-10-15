@@ -162,27 +162,35 @@ let addTextDetail rowLeftPadding rowColor element state =
         |> closeOpenElement
     | _ -> state
 
-let addTypeLabels element state =
-    match element.ElementType with
-    | Container contData ->
-        let hasBorders = 
-            contData.Borders.BottomBorder.BorderWidth > 0us
-            || contData.Borders.TopBorder.BorderWidth > 0us
-            || contData.Borders.LeftBorder.BorderWidth > 0us
-            || contData.Borders.RightBorder.BorderWidth > 0us
-        
-        state
-        |> renderDebugLabelBox DebugColors.rectangeTypeColor "Rectangle"
-        |> fun s ->
-            if hasBorders then renderDebugLabelBox DebugColors.borderTypeColor "Border" s else s
-    | TextElement _ ->
-        state
-        |> renderDebugLabelBox DebugColors.textTypeColor "Text"
-    | ImageElement imageData ->
-        state
-        |> renderDebugLabelBox DebugColors.imageTypeColor "Image"
+let addTypeLabels renderCommands state =
+    renderCommands
+    |> List.fold (fun st renderCommand ->
+        match renderCommand.RenderType with
+        | Rectangle rectData ->
+            st
+            |> renderDebugLabelBox DebugColors.rectangeTypeColor "Rectangle"
+        | Border borderData ->
+            let hasBorders =
+                borderData.Borders.BottomBorder.BorderWidth > 0us
+                || borderData.Borders.TopBorder.BorderWidth > 0us
+                || borderData.Borders.LeftBorder.BorderWidth > 0us
+                || borderData.Borders.RightBorder.BorderWidth > 0us
+            if hasBorders then
+                st
+                |> renderDebugLabelBox DebugColors.borderTypeColor "Border"
+            else
+                st
+        | Text _ ->
+            st
+            |> renderDebugLabelBox DebugColors.textTypeColor "Text"
+        | Image _ ->
+            st
+            |> renderDebugLabelBox DebugColors.imageTypeColor "Image"
+        | _ ->
+            st
+    ) state
 
-let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren (element: Element) =
+let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren renderCommands (element: Element) =
     let rowLeftPadding = 5us + (uint16 depth * 15us)
     let rowColor = if index % 2 = 0 then DebugColors.evenRowColor else DebugColors.oddRowColor
     let rowConfig = 
@@ -226,12 +234,12 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     |> renderDebugExpandCollapseButton inbox.Post element.ElementId hasChildren debugElementStates
     |> openContainerElement rowLabelConfig
     |> addTextElement textConfig label
-    |> addTypeLabels element
+    |> addTypeLabels renderCommands
     |> closeOpenElement
     |> closeOpenElement
     |> addTextDetail rowLeftPadding rowColor element
 
-let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, RenderCommand>) (debugState: ElementContextState) =
+let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, RenderCommand list>) (debugState: ElementContextState) =
 
     let containerConfig =
         [
@@ -263,10 +271,10 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
         match renderElementPair with
         | None -> (s, i), false
         | Some rep ->
-            let renderCommand, element = rep
+            let renderCommands, element = rep
             let s' =
                 element
-                |> elementToDebugRow inbox s debugElementStates i depth hasChildren
+                |> elementToDebugRow inbox s debugElementStates i depth hasChildren renderCommands
             let isExpanded =
                 debugElementStates
                 |> Map.tryFind id
@@ -364,6 +372,36 @@ let addDebugDetailRow title value state =
         |> closeOpenElement
         |> closeOpenElement
 
+let addRenderCommandDetails renderCommands state =
+    renderCommands
+    |> List.fold (fun st renderCommand ->
+        match renderCommand.RenderType with
+        | Rectangle rectData ->
+            state
+            |> addDebugTitleRow "Rectangle" None
+            |> addDebugDetailRow "Background Color" (Some <| sprintf "%A" rectData.BackgroundColor)
+            |> addDebugDetailRow "Corner Radius" (Some <| sprintf "%A" rectData.CornerRadius)
+        | Border borderData ->
+            state
+            |> addDebugTitleRow "Border" None
+            |> addDebugDetailRow "Left" (Some <| sprintf "%A" borderData.Borders.LeftBorder)
+            |> addDebugDetailRow "Top" (Some <| sprintf "%A" borderData.Borders.TopBorder)
+            |> addDebugDetailRow "Right" (Some <| sprintf "%A" borderData.Borders.RightBorder)
+            |> addDebugDetailRow "Bottom" (Some <| sprintf "%A" borderData.Borders.BottomBorder )
+            |> addDebugDetailRow "Corner Radius" (Some <| sprintf "%A" borderData.CornerRadius)
+        | Image imageData ->
+            state
+            |> addDebugTitleRow "Image" None
+            |> addDebugDetailRow "Image Id" (Some <| sprintf "%A" imageData.ImageId)
+            |> addDebugDetailRow "Image Tint" (Some <| sprintf "%A" imageData.ImageTint)
+            |> addDebugDetailRow "Corner Radius" (Some <| sprintf "%A" imageData.CornerRadius)
+        | Text textData ->
+            state
+            |> addDebugTitleRow "Text" None
+            |> addDebugDetailRow "Font Id" (Some <| sprintf "%A" textData.FontId)
+            |> addDebugDetailRow "Color" (Some <| sprintf "%A" textData.TextColor)
+        | _ -> state
+    ) state
 
 let addDebugDetailSection renderCommandsMap tree state =
     let name = 
@@ -392,13 +430,17 @@ let addDebugDetailSection renderCommandsMap tree state =
         ]
         |> Attributes.Funcs.buildContainerConfig 
     
-    
-    let boundingBox = 
+    let renderCommands =
         state.DebugState.SelectedId
         |> Option.bind (fun id -> 
             renderCommandsMap
             |> Map.tryFind id
         )
+        |> Option.defaultValue []
+
+    let boundingBox = 
+        renderCommands
+        |> List.tryHead
         |> Option.map (fun rc ->
             sprintf "%A" rc.BoundingBox
         )
@@ -448,13 +490,6 @@ let addDebugDetailSection renderCommandsMap tree state =
     
     state
     |> openContainerElement sectionConfig
-    |> (fun s -> 
-        match element with
-        | Some e ->
-            s
-            |> addTypeLabels e
-        | None -> s
-    )
     |> addDebugTitleRow "Layout Config" name
     |> addDebugDetailRow "Name" name
     |> addDebugDetailRow "Number" num
@@ -464,6 +499,7 @@ let addDebugDetailSection renderCommandsMap tree state =
     |> addDebugDetailRow "Padding" padding
     |> addDebugDetailRow "Gap" gap
     |> addDebugDetailRow "Alignment" alignment
+    |> addRenderCommandDetails renderCommands
     |> closeOpenElement
 
 let createDebugSidebar inbox finalize (state: ElementContextState) (renderCommands: RenderCommand list) =
@@ -472,13 +508,31 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
         let renderCommandsMap =
             renderCommands
             |> List.map (fun rc -> rc.Id, rc)
-            |> Map.ofList
+            |> List.fold (fun m p ->
+                let id, rc = p
+                m
+                |> Map.change id (fun vl ->
+                    match vl with
+                    | None -> Some [rc]
+                    | Some lst -> Some (rc :: lst)
+                )
+            ) Map.empty
         
         let selectedRenderCommands =
             state.DebugState.SelectedId
             |> Option.bind (fun id ->
                 renderCommandsMap
                 |> Map.tryFind id
+                |> Option.defaultValue []
+                |> List.filter (fun rc ->
+                    match rc.RenderType with
+                    | Rectangle _ -> true
+                    | Text _ -> true
+                    | Image _ -> true
+                    | CustomDisplay _ -> true
+                    | _ -> false
+                )
+                |> List.tryHead
             )
             |> Option.map (fun rc ->
                 let debugBorderInner = {
