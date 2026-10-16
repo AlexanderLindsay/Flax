@@ -5,12 +5,8 @@ open Raylib_cs
 open Flax.Models
 open Flax.Helpers
 open Flax.Attributes.Models
-open Flax.Attributes.Setup
-open Flax.RenderCommands
 open Flax.ColorModule
-open Flax.ElementBuilder
-open Flax.ElementContext
-open Flax.FontMeasurement
+open Flax.ElementContextModels
 
 type StoredFont = {
     Font: Raylib_cs.Font

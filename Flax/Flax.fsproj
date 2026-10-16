@@ -17,8 +17,8 @@
     <Compile Include="Attributes/attrs.fs" />
     <Compile Include="Element/Element.fs" />
     <Compile Include="Element/ElementTree.fs" />
-    <Compile Include="Element/RenderCommand.fs" />
     <Compile Include="Element/ElementContextModels.fs" />
+    <Compile Include="Element/RenderCommand.fs" />
     <Compile Include="Element/OpenElementFuncs.fs" />
     <Compile Include="Element/DebugModule.fs" />
     <Compile Include="Element/ElementContext.fs" />

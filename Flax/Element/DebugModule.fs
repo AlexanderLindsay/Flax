@@ -8,7 +8,6 @@ open Flax.Attributes.Models
 open Flax.Attributes.Configs
 open Flax.Attributes.Setup
 open OpenElementFuncs
-open RenderCommands
 
 let DEBUG_WIDTH = 400f
 let DEBUG_PROPERTIES_HEIGHT = 300f
@@ -41,7 +40,7 @@ let toggleElementExpandState elementId (elements: ElementStateMap) =
         |> Option.map (fun es -> 
             { es with IsExpanded = not es.IsExpanded }
         )
-        |> Option.defaultValue { ElementId = elementId; IsExpanded = false }
+        |> Option.defaultValue { DebugElementId = elementId; IsExpanded = false }
         |> Some
     )
 
@@ -607,15 +606,22 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
             }
             |> addDebugTitleRow "Debug Tools" None
             |> createDebugElements inbox state.Tree renderCommandsMap
-        
-        let debugTree = 
-            debugState
             |> addDebugDetailSection renderCommandsMap state.Tree
             |> closeOpenElements
             |> finalize
-            |> (fun ds -> ds.Tree)
         
-        state, Some debugTree, selectedRenderCommands
+        let debugTree = debugState.Tree
+        
+        let stateWithScrollOffsets =
+            { state with 
+                ScrollOffsets =
+                    Map.fold (fun acc key value ->
+                        acc
+                        |> Map.add key value
+                    ) debugState.ScrollOffsets state.ScrollOffsets
+            }
+        
+        stateWithScrollOffsets, Some debugTree, selectedRenderCommands
 
     | false ->
         state, None, None

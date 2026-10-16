@@ -3,14 +3,14 @@ module Flax.ElementContextModels
 open Element
 open FontMeasurement
 open ElementTreeModule
-open RenderCommands
+open Flax.Models
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
 open System.Numerics
 
 type ElementDebugState =
     {
-        ElementId: ElementId;
+        DebugElementId: ElementId;
         IsExpanded: bool;
     }
 
@@ -21,6 +21,47 @@ type DebugModel =
         ElementStates: ElementStateMap;
     }
 and ElementStateMap = Map<ElementId, ElementDebugState>
+
+type RenderCommand =
+    {
+        BoundingBox: BoundingBox
+        RenderType: RenderCommandType
+        Id: ElementId
+    }
+and RenderCommandType
+    = Rectangle of RectangleData
+    | Text of TextData
+    | Border of RenderBorderData
+    | Image of RenderImage
+    | CustomDisplay of CustomData
+    | ScissorStart
+    | ScissorEnd
+and RectangleData =
+    {
+        BackgroundColor: Color
+        CornerRadius: CornerRadius
+    }
+and CustomData =
+    {
+        Handler: BoundingBox -> unit
+    }
+and RenderBorderData =
+    {
+        Borders: BorderData
+        CornerRadius: CornerRadius
+    }
+and TextData =
+    {
+        Text: string
+        FontId: string
+        TextColor: Color
+    }
+and RenderImage =
+    {
+        ImageId: ImageId
+        ImageTint: Color option
+        CornerRadius: CornerRadius
+    }
 
 type ElementScrollOffset = {
     Offset: Vector2;

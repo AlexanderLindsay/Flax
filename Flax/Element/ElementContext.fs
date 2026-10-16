@@ -617,6 +617,24 @@ let handleMouseState pointerState previousPointerState tree layout =
     ) true
     |> ignore 
 
+let updateScrollStates scrollData state =
+    let scrollOffsets =
+        state.ScrollOffsets
+        |> Map.toList
+        |> List.map (fun p ->
+            let id, scroll = p
+
+            let scroll' =
+                { scroll with
+                    Offset = vec (scrollData.Delta.X + scroll.Offset.X) (scrollData.Delta.Y + scroll.Offset.Y)
+                }
+
+            id, scroll'
+        )
+        |> Map.ofList
+    
+    { state with ScrollOffsets = scrollOffsets }
+
 type ElementContext (measureFont, pointerState, width, height) =
 
     static let initElementContext measureFont pointerState width height=
@@ -653,6 +671,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
         | UpdateScroll sd ->
             state
+            |> updateScrollStates sd
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
@@ -670,19 +689,19 @@ type ElementContext (measureFont, pointerState, width, height) =
 
             let layout =
                 finalizedState.Tree
-                |> buildRenderCommands (x,y)
+                |> buildRenderCommands (x,y) finalizedState.ScrollOffsets
             
             handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState finalizedState.Tree layout
 
             let (finalState, debugSidebar, selectedBorder) = createDebugSidebar inbox finalize finalizedState layout
             let debugLayoutCommands = 
                 debugSidebar
-                |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y))
+                |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y) finalState.ScrollOffsets)
                 |> Option.defaultValue []
 
             debugSidebar
             |> Option.iter (fun debugTree -> 
-                handleMouseState finalizedState.PointerState finalizedState.PreviousPointerState debugTree debugLayoutCommands
+                handleMouseState finalState.PointerState finalState.PreviousPointerState debugTree debugLayoutCommands
             )
             
             let layoutWithDebug = 
@@ -741,6 +760,10 @@ type ElementContext (measureFont, pointerState, width, height) =
     
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState
+
+    member _.UpdateScroll scrollData =
+        if scrollData.Delta.X <> 0f || scrollData.Delta.Y <> 0f then
+            agent.Post <| UpdateScroll scrollData
     
     member _.TextElement textConfig text =
         agent.Post <| AddTextElement (textConfig, text)

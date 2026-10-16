@@ -2,50 +2,10 @@ module Flax.RenderCommands
 
 open Flax.Models
 open Flax.Element
+open Flax.ElementContextModels
 open ElementTreeModule
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
-
-type RenderCommand =
-    {
-        BoundingBox: BoundingBox
-        RenderType: RenderCommandType
-        Id: ElementId
-    }
-and RenderCommandType
-    = Rectangle of RectangleData
-    | Text of TextData
-    | Border of RenderBorderData
-    | Image of RenderImage
-    | CustomDisplay of CustomData
-    | ScissorStart
-    | ScissorEnd
-and RectangleData =
-    {
-        BackgroundColor: Color
-        CornerRadius: CornerRadius
-    }
-and CustomData =
-    {
-        Handler: BoundingBox -> unit
-    }
-and RenderBorderData =
-    {
-        Borders: BorderData
-        CornerRadius: CornerRadius
-    }
-and TextData =
-    {
-        Text: string
-        FontId: string
-        TextColor: Color
-    }
-and RenderImage =
-    {
-        ImageId: ImageId
-        ImageTint: Color option
-        CornerRadius: CornerRadius
-    }
 
 let calculateExtraSpace container element tree =
     let useWidth =
@@ -142,96 +102,96 @@ let scissorEnd id box =
         RenderType = ScissorEnd;
     }
 
-let renderContainer renderChild (x,y) container element tree =
+let renderContainer renderChild (x,y) container element (scrollOffsets: Map<ElementId, ElementScrollOffset>) tree =
     let layout = container.Layout
     let padding = layout.Padding
 
     let extraSpace = calculateExtraSpace container element tree
 
-    match layout.Direction with
-    | TopToBottom ->
-        let childX = x + float32 padding.Left
-        let (y', renderChildren) =
-            tree
-            |> getChildElementIds element.ElementId
-            |> List.choose (fun id ->
-                getElement tree id
-            )
-            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
-            |> List.fold (fun (cy, prev) child -> 
-                let whiteSpaceAroundChild = element.Dimensions.Width - (float32 padding.Left + float32 padding.Right) - child.Dimensions.Width
-                let cx =
-                    match layout.ChildAlignment.X with
-                    | Left -> childX
-                    | CenterX -> childX + whiteSpaceAroundChild / 2f
-                    | Right -> childX + whiteSpaceAroundChild
-                let (_, cy', commands') = renderChild (cx, cy) child tree false
-                (cy + child.Dimensions.Height + float32 layout.Gap, [
-                    yield! prev
-                    yield! commands'
-                ])
-            ) (y + float32 padding.Top + extraSpace, [])
-        let finalX = childX + float32 padding.Right
-        let finalY = y
+    let scrollX, scrollY =
+        scrollOffsets
+        |> Map.tryFind element.ElementId
+        |> Option.map (fun sd ->
+            sd.Offset.X, sd.Offset.Y
+        )
+        |> Option.defaultValue (0f,0f)
 
-        let box = 
-            {
-                X = x
-                Y = y
-                Width = element.Dimensions.Width
-                Height = element.Dimensions.Height
-            }
+    let finalX,finalY, renderChildren =
+        match layout.Direction with
+        | TopToBottom ->
+            let childX = x + scrollX + float32 padding.Left
+            let (y', renderChildren) =
+                tree
+                |> getChildElementIds element.ElementId
+                |> List.choose (fun id ->
+                    getElement tree id
+                )
+                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+                |> List.fold (fun (cy, prev) child -> 
+                    let whiteSpaceAroundChild = element.Dimensions.Width - (float32 padding.Left + float32 padding.Right) - child.Dimensions.Width
+                    let cx =
+                        match layout.ChildAlignment.X with
+                        | Left -> childX
+                        | CenterX -> childX + whiteSpaceAroundChild / 2f
+                        | Right -> childX + whiteSpaceAroundChild
+                    let (_, cy', commands') = renderChild (cx, cy) child scrollOffsets tree false
+                    (cy + child.Dimensions.Height + float32 layout.Gap, [
+                        yield! prev
+                        yield! commands'
+                    ])
+                ) (y + scrollY + float32 padding.Top + extraSpace, [])
+            let finalX = childX + float32 padding.Right
+            let finalY = y
 
-        finalX, finalY, [
-            yield! containerToCommands element.ElementId container box
-            yield! renderChildren
-        ]
-    | LeftToRight ->
-        let childY = y + float32 padding.Top
-        let (x', renderChildren) =
-            tree
-            |> getChildElementIds element.ElementId
-            |> List.choose (fun id ->
-                getElement tree id
-            )
-            |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
-            |> List.fold (fun (cx, prev) child -> 
-                let whiteSpaceAroundChild = element.Dimensions.Height - (float32 padding.Top + float32 padding.Bottom) - child.Dimensions.Height
-                let cy =
-                    match layout.ChildAlignment.Y with
-                    | Top -> childY
-                    | CenterY -> childY + whiteSpaceAroundChild / 2f
-                    | Bottom -> childY + whiteSpaceAroundChild
-                let (cx', _, commands') = renderChild (cx, cy) child tree false
-                (cx + child.Dimensions.Width + float32 layout.Gap, [
-                    yield! prev
-                    yield! commands'
-                ])
-            ) (x + float32 padding.Left + extraSpace, [])
-        let finalX = x
-        let finalY = childY + float32 padding.Bottom
+            finalX, finalY, renderChildren
+        | LeftToRight ->
+            let childY = y + scrollY + float32 padding.Top
+            let (x', renderChildren) =
+                tree
+                |> getChildElementIds element.ElementId
+                |> List.choose (fun id ->
+                    getElement tree id
+                )
+                |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
+                |> List.fold (fun (cx, prev) child -> 
+                    let whiteSpaceAroundChild = element.Dimensions.Height - (float32 padding.Top + float32 padding.Bottom) - child.Dimensions.Height
+                    let cy =
+                        match layout.ChildAlignment.Y with
+                        | Top -> childY
+                        | CenterY -> childY + whiteSpaceAroundChild / 2f
+                        | Bottom -> childY + whiteSpaceAroundChild
+                    let (cx', _, commands') = renderChild (cx, cy) child scrollOffsets tree false
+                    (cx + child.Dimensions.Width + float32 layout.Gap, [
+                        yield! prev
+                        yield! commands'
+                    ])
+                ) (x + scrollX + float32 padding.Left + extraSpace, [])
+            let finalX = x
+            let finalY = childY + float32 padding.Bottom
 
-        let box = 
-            {
-                X = x
-                Y = y
-                Width = element.Dimensions.Width
-                Height = element.Dimensions.Height
-            }
+            finalX, finalY, renderChildren
 
-        finalX, finalY, [
-            if container.ClipHorizontal || container.ClipVertical then scissorStart element.ElementId box
-            yield! containerToCommands element.ElementId container box
-            yield! renderChildren
-            if container.ClipHorizontal || container.ClipVertical then scissorEnd element.ElementId box
-        ]
+    let box = 
+        {
+            X = x
+            Y = y
+            Width = element.Dimensions.Width
+            Height = element.Dimensions.Height
+        }
 
-let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree renderFloating =
+    finalX, finalY, [
+        if container.ClipHorizontal || container.ClipVertical then scissorStart element.ElementId box
+        yield! containerToCommands element.ElementId container box
+        yield! renderChildren
+        if container.ClipHorizontal || container.ClipVertical then scissorEnd element.ElementId box
+    ]
+
+let rec elementToRenderCommand (x: float32, y: float32) (element: Element) (scrollOffsets: Map<ElementId, ElementScrollOffset>) tree renderFloating =
     match element.ElementType with
     | Container container ->
         //skip floating
         if container.Floating.IsNone || renderFloating
-        then renderContainer elementToRenderCommand (x,y) container element tree
+        then renderContainer elementToRenderCommand (x,y) container element scrollOffsets tree
         else x,y,[]
     | TextElement txt ->
         x, y, [
@@ -260,7 +220,7 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) tree 
             }
         ]
 
-let floatingElementsToRenderCommands (commands: RenderCommand list) tree =
+let floatingElementsToRenderCommands (commands: RenderCommand list) scrollOffsets tree =
     tree.Nodes
     |> Map.values
     |> List.ofSeq
@@ -328,7 +288,11 @@ let floatingElementsToRenderCommands (commands: RenderCommand list) tree =
 
             let position = (targetX - elementOffsetX + offsetX, targetY - elementOffsetY + offsetY)
 
-            let _,_, commands = elementToRenderCommand position element tree true
+            let scrollOffset =
+                scrollOffsets
+                |> Map.tryFind element.ElementId
+
+            let _,_, commands = elementToRenderCommand position element scrollOffsets tree true
             commands
             |> List.map (fun c ->
                 match c.Id = element.ElementId with
@@ -345,14 +309,14 @@ let floatingElementsToRenderCommands (commands: RenderCommand list) tree =
         |> Option.defaultValue []
     )
 
-let buildRenderCommands (x,y) (tree: ElementTree) =
+let buildRenderCommands (x,y) scrollOffsets (tree: ElementTree) =
     tree.Root
     |> getElement tree
     |> Option.map (fun root ->
         let _,_,commands = 
-            elementToRenderCommand (x,y) root tree false
+            elementToRenderCommand (x,y) root scrollOffsets tree false
         let floatingCommands =
-            floatingElementsToRenderCommands commands tree
+            floatingElementsToRenderCommands commands scrollOffsets tree
         
         floatingCommands
         |> List.append commands
