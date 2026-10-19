@@ -8,6 +8,7 @@ type Node = delegate of ElementContext -> unit
 
 let empty = Node (fun ec -> ())
 
+//define a computation expression for building flax elements
 type ElementBuilder (elementConfig: ContainerElementConfig) =
 
     member _.Config = elementConfig
