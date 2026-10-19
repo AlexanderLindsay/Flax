@@ -422,6 +422,7 @@ let addDebugDetailSection renderCommandsMap tree state =
             attrs.backgroundColor DebugColors.backgroundColor
             attrs.direction TopToBottom
             attrs.border { Top (1us, DebugColors.borderColor) }
+            attrs.pad { Bottom 20us }
         ]
         |> Attributes.Funcs.buildContainerConfig 
     
@@ -614,11 +615,7 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
         
         let stateWithScrollOffsets =
             { state with 
-                ScrollOffsets =
-                    Map.fold (fun acc key value ->
-                        acc
-                        |> Map.add key value
-                    ) debugState.ScrollOffsets state.ScrollOffsets
+                ScrollOffsets = debugState.ScrollOffsets
             }
         
         stateWithScrollOffsets, Some debugTree, selectedRenderCommands

@@ -480,10 +480,10 @@ let propagateHeightsUpwards tree =
                             if Seq.isEmpty s then Seq.ofList [0f] else s
                         )
                         |> Seq.max
+                    let contentHeight = max maxChildHeight element.Dimensions.Height
                     currentTree
                     |> updateElement elementId (fun t e ->
-                        let newHeight = max maxChildHeight e.Dimensions.Height
-                        { e with Dimensions.Height = clamp minHeight maxHeight newHeight }
+                        { e with Dimensions.Height = clamp minHeight maxHeight contentHeight }
                     )
                 | TopToBottom ->
                     let children = 
@@ -509,6 +509,120 @@ let propagateHeightsUpwards tree =
                     )
     ) tree
 
+let clampScrollOffset eso =
+    let widthDiff =
+        if eso.ClipHorizontal then eso.ContentDimensions.Width - eso.ScrollContainerDimensions.Width else 0f
+    let heightDiff =
+        if eso.ClipVertical then eso.ContentDimensions.Height - eso.ScrollContainerDimensions.Height else 0f
+    
+    let maxWidthOffset = max 0f widthDiff
+    let maxHeightOffset = max 0f heightDiff
+
+    let xOffset = clamp 0f maxWidthOffset eso.Offset.X
+    let yOffset = clamp 0f maxHeightOffset eso.Offset.Y
+
+    { eso with 
+        Offset = vec xOffset yOffset
+    }
+
+let updateScrollData state =
+    let updatedOffsets =
+        state.ScrollOffsets
+        |> Map.toList
+        |> List.map (fun (id, eso) ->
+            getElement state.Tree id
+            |> Option.map (fun element ->
+                let layout = getLayout element
+
+                let leftRightPadding = 
+                    layout.Padding.Left + layout.Padding.Right
+                    |> float32
+                let topBottomPadding = 
+                    layout.Padding.Top + layout.Padding.Bottom
+                    |> float32
+
+                let children =
+                    getChildElementIds id state.Tree
+                    // filter out floating elements from child element list
+                    // because they should not affect the scrolling of a parent container
+                    |> Seq.choose (fun cid ->
+                        let cem = getElement state.Tree cid
+                        cem
+                        |> Option.bind (fun child ->
+                            match child.ElementType with
+                            | Container config ->
+                                if config.Floating.IsNone then Some child else None
+                            | _ -> Some child
+                        )
+                    )
+
+                let gapSize =
+                    children
+                    |> Seq.length
+                    |> max 0
+                    |> fun c -> float32 c * float32 layout.Gap
+                
+                let zeroDim = {
+                    Width = 0f;
+                    MinWidth = 0f;
+                    Height = 0f;
+                    MinHeight = 0f;
+                }
+
+                let innerDim = 
+                    match layout.Direction with
+                    | LeftToRight ->
+                        let contentDim = 
+                            children
+                            |> Seq.fold (fun dim child ->
+                                { dim with
+                                    Width = dim.Width + child.Dimensions.Width;
+                                    MinWidth = dim.Width + child.Dimensions.Width;
+                                    Height = max dim.Height child.Dimensions.Height;
+                                    MinHeight = max dim.Height child.Dimensions.Height;
+                                }
+                            ) { zeroDim with Width = gapSize; MinWidth = gapSize }
+                        contentDim 
+                    | TopToBottom ->
+                        let contentDim = 
+                            children
+                            |> Seq.fold (fun dim child ->
+                                { dim with
+                                    Width = max dim.Width child.Dimensions.Width;
+                                    MinWidth = max dim.Width child.Dimensions.Width;
+                                    Height = dim.Height + child.Dimensions.Height;
+                                    MinHeight = dim.Height + child.Dimensions.Height;
+                                }
+                            ) { zeroDim with Height = gapSize; MinHeight = gapSize }
+                        contentDim 
+                    |> (fun d ->
+                        {
+                            Width = d.Width + leftRightPadding
+                            MinWidth = d.MinWidth + leftRightPadding
+                            Height = d.Height + topBottomPadding
+                            MinHeight = d.MinHeight + topBottomPadding
+                        }
+                    )
+                
+                let scrollData =
+                    { eso with
+                        ScrollContainerDimensions = element.Dimensions;
+                        ContentDimensions =
+                            {
+                                Width = if eso.ClipHorizontal then innerDim.Width else element.Dimensions.Width;
+                                MinWidth = if eso.ClipHorizontal then innerDim.MinWidth else element.Dimensions.MinWidth;
+                                Height = if eso.ClipVertical then innerDim.Height else element.Dimensions.Height;
+                                MinHeight = if eso.ClipVertical then innerDim.MinHeight else element.Dimensions.MinHeight;
+                            }
+                    }
+                    |> clampScrollOffset
+                id, scrollData
+            )
+            |> Option.defaultValue (id, eso)
+        )
+        |> Map.ofList
+    { state with ScrollOffsets = updatedOffsets }
+
 let updateTree updater state =
     let tree = updater state.Tree
     { state with Tree = tree }
@@ -526,6 +640,7 @@ let finalize state =
     |> updateTree propagateHeightsUpwards
     |> updateTree growAndShrinkYAxis
     |> updateTree updateWidthsPerAspectRatio
+    |> updateScrollData
 
 let checkIfHover state id =
     state.PreviousLayout
@@ -624,10 +739,16 @@ let updateScrollStates scrollData state =
         |> List.map (fun p ->
             let id, scroll = p
 
+            let isHovered = checkIfHover state id
+
             let scroll' =
-                { scroll with
-                    Offset = vec (scrollData.Delta.X * 5f + scroll.Offset.X) (scrollData.Delta.Y * 5f + scroll.Offset.Y)
-                }
+                match isHovered with
+                | true ->
+                    { scroll with
+                        Offset = vec (scrollData.Delta.X * 5f + scroll.Offset.X) (scrollData.Delta.Y * -5f + scroll.Offset.Y)
+                    }
+                    |> clampScrollOffset
+                | false -> scroll
 
             id, scroll'
         )
@@ -731,7 +852,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 FontState = finalState.FontState
                 PointerState = finalState.PointerState
                 PreviousPointerState = finalState.PreviousPointerState
-                PreviousLayout = layout
+                PreviousLayout = wrappedWithClip
                 DebugState = state.DebugState
                 Width = state.Width
                 Height = state.Height

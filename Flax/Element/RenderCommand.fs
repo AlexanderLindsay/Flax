@@ -100,7 +100,7 @@ let renderContainer renderChild (x,y) container element (scrollOffsets: Map<Elem
         scrollOffsets
         |> Map.tryFind element.ElementId
         |> Option.map (fun sd ->
-            sd.Offset.X, sd.Offset.Y
+            sd.Offset.X, -1f * sd.Offset.Y
         )
         |> Option.defaultValue (0f,0f)
 
