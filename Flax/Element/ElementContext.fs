@@ -626,7 +626,7 @@ let updateScrollStates scrollData state =
 
             let scroll' =
                 { scroll with
-                    Offset = vec (scrollData.Delta.X + scroll.Offset.X) (scrollData.Delta.Y + scroll.Offset.Y)
+                    Offset = vec (scrollData.Delta.X * 5f + scroll.Offset.X) (scrollData.Delta.Y * 5f + scroll.Offset.Y)
                 }
 
             id, scroll'

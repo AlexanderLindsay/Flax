@@ -52,18 +52,6 @@ let calculateExtraSpace container element tree =
         | _ -> es
 
 let containerToCommands id (container: ContainerElementConfig) box =
-    let borderId = 
-        id.Name
-        |> Option.map (fun n -> n + "_border")
-        |> Option.defaultValue "_border"
-        |> Some
-
-    let customId = 
-        id.Name
-        |> Option.map (fun n -> n + "_custom")
-        |> Option.defaultValue "_custom"
-        |> Some
-
     [
         {
             RenderType = Rectangle { 
@@ -75,7 +63,7 @@ let containerToCommands id (container: ContainerElementConfig) box =
         };
         if container.Custom.IsSome then {
             RenderType = CustomDisplay { Handler = container.Custom.Value }
-            Id = { id with Name = customId };
+            Id = id
             BoundingBox = box;
         }
         {
@@ -83,7 +71,7 @@ let containerToCommands id (container: ContainerElementConfig) box =
                 Borders = container.Borders;
                 CornerRadius = container.CornerRadius;
             }
-            Id = { id with Name = borderId };
+            Id = id
             BoundingBox = box;
         }
     ]
@@ -287,10 +275,6 @@ let floatingElementsToRenderCommands (commands: RenderCommand list) scrollOffset
             let offsetX, offsetY = floatingConfig.Offset.X, floatingConfig.Offset.Y
 
             let position = (targetX - elementOffsetX + offsetX, targetY - elementOffsetY + offsetY)
-
-            let scrollOffset =
-                scrollOffsets
-                |> Map.tryFind element.ElementId
 
             let _,_, commands = elementToRenderCommand position element scrollOffsets tree true
             commands

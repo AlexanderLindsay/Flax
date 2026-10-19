@@ -371,9 +371,9 @@ let addDebugDetailRow title value state =
         |> closeOpenElement
         |> closeOpenElement
 
-let addRenderCommandDetails renderCommands state =
+let addRenderCommandDetails renderCommands elementContextState =
     renderCommands
-    |> List.fold (fun st renderCommand ->
+    |> List.fold (fun state renderCommand ->
         match renderCommand.RenderType with
         | Rectangle rectData ->
             state
@@ -400,7 +400,7 @@ let addRenderCommandDetails renderCommands state =
             |> addDebugDetailRow "Font Id" (Some <| sprintf "%A" textData.FontId)
             |> addDebugDetailRow "Color" (Some <| sprintf "%A" textData.TextColor)
         | _ -> state
-    ) state
+    ) elementContextState
 
 let addDebugDetailSection renderCommandsMap tree state =
     let name = 
