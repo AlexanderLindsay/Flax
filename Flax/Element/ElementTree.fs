@@ -11,6 +11,7 @@ type ElementTree =
         Nodes: Map<ElementId, Element>;
         Connections: Map<ElementId, ElementId list>;
         Parents: Map<ElementId, ElementId>;
+        Depth: Map<ElementId, int>;
     }
 
 let updateIds elementId ids =
@@ -20,7 +21,7 @@ let updateIds elementId ids =
         ids
         |> Map.add name elementId
 
-let addElement element tree =
+let addElement element depth tree =
     let ids =
         tree.IdsLookup
         |> updateIds element.ElementId
@@ -28,6 +29,7 @@ let addElement element tree =
     { tree with
         IdsLookup = ids
         Nodes = Map.add element.ElementId element tree.Nodes
+        Depth = Map.add element.ElementId depth tree.Depth
     }
 
 let emptyTree =
@@ -37,6 +39,7 @@ let emptyTree =
         Nodes = Map.empty;
         Connections = Map.empty;
         Parents = Map.empty;
+        Depth = Map.empty;
     }
 
 let createTree root =
@@ -46,8 +49,9 @@ let createTree root =
         Nodes = Map.empty;
         Connections = Map.empty;
         Parents = Map.empty;
+        Depth = Map.empty;
     }
-    |> addElement root
+    |> addElement root 0
 
 let addConnection parentId childId tree =
     let connections' = 
@@ -71,8 +75,13 @@ let addConnection parentId childId tree =
     }
 
 let addChildElement parentId element tree =
+    let depth =
+        tree.Depth
+        |> Map.tryFind parentId
+        |> Option.defaultValue 0
+        |> (fun d -> d + 1)
     tree
-    |> addElement element
+    |> addElement element depth
     |> addConnection parentId element.ElementId
 
 let getChildElementIds parentId tree =
@@ -83,6 +92,11 @@ let getChildElementIds parentId tree =
 let getElement tree elementId =
     tree.Nodes
     |> Map.tryFind elementId
+
+let getDepth tree elementId =
+    tree.Depth
+    |> Map.tryFind elementId
+    |> Option.defaultValue 0
 
 let lookupElementId tree name =
     tree.IdsLookup

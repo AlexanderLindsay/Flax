@@ -89,7 +89,9 @@ type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
     | SetPointerState of PointerState
-    | UpdateScroll of ScrollData
+    | UpdateMouseScroll of MouseScrollData
+    | SetScrollOffset of ElementId * Vector2
+    | GetScrollData of ElementId*AsyncReplyChannel<ElementScrollOffset option>
     | AddTextElement of TextElementConfig * string
     | AddImageElement of ImageElementConfig
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
@@ -99,6 +101,11 @@ and DebugMessage
     = SelectElement of ElementId
     | Deselect
     | ToggleExpandElement of ElementId
+and MouseScrollData =
+    {
+        Delta: Vector2;
+        DeltaTime: float32;
+    }
 
 type AxisMethods =
     {

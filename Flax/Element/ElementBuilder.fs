@@ -65,6 +65,15 @@ let flaxImage attrs image =
         ec.ImageElement config
     )
 
+let flaxScrollbar elementId (buildScrollbar: ElementContextModels.ElementScrollOffset option -> Node) =
+    Node (fun ec ->
+        let scrollbarData =
+            ec.GetScrollData elementId
+        
+        let nestedNode = buildScrollbar scrollbarData
+        nestedNode.Invoke ec
+    )
+
 let build (elementContext: ElementContext) (x,y) ShowDebug (node: Node) =
     elementContext.Open ShowDebug
 

@@ -732,28 +732,54 @@ let handleMouseState pointerState previousPointerState tree layout =
     ) true
     |> ignore 
 
-let updateScrollStates scrollData state =
-    let scrollOffsets =
+let updateMouseScrollStates mouseScroll state =
+
+    let mouseScrollRatio = 10f
+
+    //get hovered scrolls
+    //find "highest" scroll container
+    //update "highest" scroll container with delta
+
+    let highestScrollElementId =
         state.ScrollOffsets
         |> Map.toList
-        |> List.map (fun p ->
-            let id, scroll = p
+        |> List.where (fun (id, _) ->
+            checkIfHover state id
+        )
+        |> List.sortByDescending (fun (id,_) ->
+            getDepth state.Tree id
+        )
+        |> List.tryHead
+        |> Option.map fst
 
-            let isHovered = checkIfHover state id
-
-            let scroll' =
-                match isHovered with
-                | true ->
-                    { scroll with
-                        Offset = vec (scrollData.Delta.X * 5f + scroll.Offset.X) (scrollData.Delta.Y * -5f + scroll.Offset.Y)
+    let scrollOffsets =
+        match highestScrollElementId with
+        | Some elementId ->
+            state.ScrollOffsets
+            |> Map.change elementId (fun eso ->
+                eso
+                |> Option.map (fun scrollData ->
+                    //convert y position to a positive offset to make clamping it easier
+                    { scrollData with
+                        Offset = vec (mouseScroll.Delta.X * mouseScrollRatio + scrollData.Offset.X) (mouseScroll.Delta.Y * mouseScrollRatio * -1f + scrollData.Offset.Y)
                     }
                     |> clampScrollOffset
-                | false -> scroll
+                )
+            )
+        | None -> state.ScrollOffsets
+        
+    { state with ScrollOffsets = scrollOffsets }
 
-            id, scroll'
+let setScrollOffset elementId offset state =
+    let scrollOffsets =
+        state.ScrollOffsets
+        |> Map.change elementId (fun eso ->
+            eso
+            |> Option.map (fun data ->
+                { data with Offset = offset }
+            )
         )
-        |> Map.ofList
-    
+
     { state with ScrollOffsets = scrollOffsets }
 
 type ElementContext (measureFont, pointerState, width, height) =
@@ -790,9 +816,18 @@ type ElementContext (measureFont, pointerState, width, height) =
             closeOpenElement state
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
-        | UpdateScroll sd ->
+        | UpdateMouseScroll sd ->
             state
-            |> updateScrollStates sd
+            |> updateMouseScrollStates sd
+        | SetScrollOffset (elementId, offset) ->
+            state
+            |> setScrollOffset elementId offset
+        | GetScrollData (elementId,channel) ->
+            state.ScrollOffsets
+            |> Map.tryFind elementId
+            |> channel.Reply
+
+            state
         | AddTextElement (config: TextElementConfig, text) ->
             state
             |> addTextElement config text
@@ -882,10 +917,16 @@ type ElementContext (measureFont, pointerState, width, height) =
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState
 
-    member _.UpdateScroll scrollData =
-        if scrollData.Delta.X <> 0f || scrollData.Delta.Y <> 0f then
-            agent.Post <| UpdateScroll scrollData
+    member _.UpdateMouseScroll (delta: System.Numerics.Vector2) deltaTime =
+        if delta.X <> 0f || delta.Y <> 0f then
+            agent.Post <| UpdateMouseScroll { Delta = delta; DeltaTime = deltaTime }
     
+    member _.UpdateScrollData elementId offset =
+        agent.Post <| SetScrollOffset (elementId, offset)
+    
+    member _.GetScrollData elementId =
+        agent.PostAndReply ((fun channel -> GetScrollData (elementId,channel)), -1)
+
     member _.TextElement textConfig text =
         agent.Post <| AddTextElement (textConfig, text)
     

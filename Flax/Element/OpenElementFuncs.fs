@@ -217,9 +217,9 @@ let closeOpenElement state =
                 )
             (tree', withoutToClose)
         | Some c, None ->
+            //if there are no parents, it should be the root and already exist in the tree
             let tree' =
                 state.Tree
-                |> addElement c
                 |> updateElement c.ElementId (fun t e ->
                     closeElement e t
                 )

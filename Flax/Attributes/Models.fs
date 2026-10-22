@@ -57,12 +57,6 @@ and PointerButtonState
     | ReleasedThisFrame
     | Released
 
-type ScrollData =
-    {
-        Delta: Vector2;
-        DeltaTime: float32;
-    }
-
 type Attributes 
     = Id of string
     | BackgroundColor of Color

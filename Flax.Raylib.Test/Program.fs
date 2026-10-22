@@ -294,11 +294,7 @@ let runRayLib () =
 
         let mouseWheelDelta = Raylib.GetMouseWheelMoveV();
         let deltaTime = Raylib.GetFrameTime()
-        let scrollData = {
-            Delta = mouseWheelDelta;
-            DeltaTime = deltaTime
-        }
-        ec.UpdateScroll scrollData
+        ec.UpdateMouseScroll mouseWheelDelta deltaTime
 
         buildFlax state (fun message ->
             fun () ->
