@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Flax.Raylib.Test/Flax.Raylib.Test.fsproj" />
+  <Project Path="Flax.Raylib/Flax.Raylib.fsproj" />
+  <Project Path="Flax.Test/Flax.Test.fsproj" />
+  <Project Path="Flax/Flax.fsproj" />
+</Solution>

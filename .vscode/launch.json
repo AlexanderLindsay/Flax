@@ -9,6 +9,16 @@
             "cwd":"${workspaceFolder}/Flax.Raylib.Test/bin/Debug/net10.0/",
             "stopAtEntry": false,
             "console": "internalConsole"
+        },
+        {
+            "name": "Run Flax Tests",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build-Flax-Test",
+            "program": "${workspaceFolder}/Flax.Test/bin/Debug/net10.0/Flax.Test.dll",
+            "cwd":"${workspaceFolder}/Flax.Test/bin/Debug/net10.0/",
+            "stopAtEntry": false,
+            "console": "internalConsole"
         }
     ]
 }
