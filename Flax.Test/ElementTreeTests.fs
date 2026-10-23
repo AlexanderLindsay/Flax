@@ -1,4 +1,4 @@
-module Tests
+module Tests.Flax.ElementTree
 
 open Expecto
 
