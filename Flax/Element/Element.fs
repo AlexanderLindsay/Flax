@@ -25,7 +25,7 @@ and Element =
         ElementType: ElementType
     }
 
-let emptyDimensions () =
+let emptyDimensions =
     {
         Width = 0f
         MinWidth = 0f
@@ -52,7 +52,7 @@ let initHeightDimensions topBottomPadding =
 let element config id =
     {
         ElementId = id;
-        Dimensions = emptyDimensions ();
+        Dimensions = emptyDimensions;
         ElementType = Container config
     }
 
