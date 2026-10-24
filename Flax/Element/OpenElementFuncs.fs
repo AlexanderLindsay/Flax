@@ -143,6 +143,10 @@ let constructElementId state configId =
 let openContainerElement (elementConfig: ContainerElementConfig) (state: ElementContextState) =
     let id = constructElementId state elementConfig.Id
 
+    let messages =
+        validateContainer elementConfig
+        |> List.map (fun cm -> id, cm)
+
     let element = Element.element elementConfig id
 
     let scrollOffsets = 
@@ -166,6 +170,7 @@ let openContainerElement (elementConfig: ContainerElementConfig) (state: Element
         OpenElements = element :: state.OpenElements
         SequenceNumber = state.SequenceNumber + 1
         ScrollOffsets = scrollOffsets
+        Messages = state.Messages @ messages
     }
 
 // distribute width or height depending on layout
@@ -248,6 +253,10 @@ let addTextElement (config: TextElementConfig) text state =
 
     let state' = { state with FontState = fontState }
 
+    let messages =
+        validateText config
+        |> List.map (fun cm -> id, cm)
+
     let parent, _ = pop state'.OpenElements
     match parent with
     | Some p ->
@@ -257,6 +266,7 @@ let addTextElement (config: TextElementConfig) text state =
         { state' with
             Tree = tree';
             SequenceNumber = state.SequenceNumber + 1;
+            Messages = state.Messages @ messages
         }
     | _ -> state'
 
@@ -264,6 +274,10 @@ let addImageElement (config: ImageElementConfig) state =
     let id = constructElementId state config.Id
 
     let imgElement = Element.image config id
+
+    let messages =
+        validateImage config
+        |> List.map (fun cm -> id, cm)
 
     let parent, _ = pop state.OpenElements
     match parent with
@@ -274,5 +288,6 @@ let addImageElement (config: ImageElementConfig) state =
         { state with
             Tree = tree';
             SequenceNumber = state.SequenceNumber + 1;
+            Messages = state.Messages @ messages
         }
     | _ -> state

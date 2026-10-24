@@ -29,8 +29,9 @@ module DebugColors =
 let initDebugState = 
     {
         ShowDebug = false;
-        SelectedId = None
-        ElementStates = Map.empty
+        SelectedId = None;
+        ElementStates = Map.empty;
+        ShowMessages = true;
     }
 
 let toggleElementExpandState elementId (elements: ElementStateMap) =
@@ -47,11 +48,16 @@ let toggleElementExpandState elementId (elements: ElementStateMap) =
 let updateDebugModel msg state =
     match msg with
     | SelectElement elementId ->
-        { state with SelectedId = Some elementId }
+        { state with SelectedId = Some elementId; ShowMessages = false }
     | Deselect ->
         { state with SelectedId = None }
     | ToggleExpandElement elementId ->
         { state with ElementStates = toggleElementExpandState elementId state.ElementStates }
+    | ShowMessages ->
+        { state with ShowMessages = true }
+    | SelectMessage elementId ->
+        { state with SelectedId = Some elementId }
+    
 
 //**************************
 //render debug model functions
@@ -402,15 +408,63 @@ let addRenderCommandDetails renderCommands elementContextState =
         | _ -> state
     ) elementContextState
 
-let addDebugDetailSection renderCommandsMap tree state =
-    let name = 
-        state.DebugState.SelectedId
-        |> Option.bind (fun id -> id.Name)
-    
-    let num =
-        state.DebugState.SelectedId
-        |> Option.map (fun id -> sprintf "%d" id.SequenceNumber)
+let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state = 
+    let selectMessage id = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectMessage id) else ()
+    )
 
+    let rowConfig id =
+        let select = selectMessage id
+        [
+            attrs.size { Width fillSpace}
+            attrs.pad { All 5us }
+            attrs.gap 5us
+            attrs.onHover select
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let elementIdConfig =
+        [
+            attrs.alignX Left
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let messageTextConfig =
+        [
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
+
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+    
+    messages
+    |> List.fold (fun st msg ->
+        let id, m = msg
+
+        let elementIdText =
+            sprintf "%s (%d)" (Option.defaultValue "" id.Name) id.SequenceNumber
+        
+        let messageText =
+            match m with
+            | Warning w -> sprintf "Warning | %s" w
+            | Error e -> sprintf "Error   | %s" e
+
+        st
+        |> openContainerElement (rowConfig id)
+        |> openContainerElement elementIdConfig
+        |> addTextElement textConfig elementIdText
+        |> closeOpenElement
+        |> openContainerElement messageTextConfig
+        |> addTextElement textConfig messageText
+        |> closeOpenElement
+        |> closeOpenElement
+    ) state
+
+let addDebugDetailSection inbox renderCommandsMap tree state =
     let sectionConfig =
         [
             attrs.id "debug details"
@@ -425,77 +479,125 @@ let addDebugDetailSection renderCommandsMap tree state =
             attrs.pad { Bottom 20us }
         ]
         |> Attributes.Funcs.buildContainerConfig 
-    
-    let renderCommands =
+
+    match state.DebugState.ShowMessages with
+    | true ->
+        state
+        |> openContainerElement sectionConfig
+        |> addDebugTitleRow "Messages" None
+        |> addMessages inbox state.Messages
+        |> closeOpenElement
+    | false ->
         state.DebugState.SelectedId
-        |> Option.bind (fun id -> 
-            renderCommandsMap
-            |> Map.tryFind id
-        )
-        |> Option.defaultValue []
+        |> Option.map (fun selectedId ->
+            let name = 
+                selectedId.Name
 
-    let boundingBox = 
-        renderCommands
-        |> List.tryHead
-        |> Option.map (fun rc ->
-            sprintf "%A" rc.BoundingBox
-        )
-    
-    let element =
-        state.DebugState.SelectedId
-        |> Option.bind (fun id -> 
-            getElement tree id
-        )
-    
-    let layout =
-        element
-        |> Option.map (fun e ->
-            let layout = getLayout e
-            layout
-        )
-    
-    let layoutDirection =
-        layout
-        |> Option.map (fun l ->
-            sprintf "%A" l.Direction
-        )
-    
-    let sizing = 
-        layout
-        |> Option.map (fun l ->
-            sprintf "width: %A\nheight: %A" l.Sizing.Width l.Sizing.Height
-        )
+            let num =
+                sprintf "%d" selectedId.SequenceNumber
+                |> Some
 
-    let padding = 
-        layout
-        |> Option.map (fun l ->
-            sprintf "%A" l.Padding
-        )
+            let renderCommands =
+                renderCommandsMap
+                |> Map.tryFind selectedId
+                |> Option.defaultValue []
 
-    let gap = 
-        layout
-        |> Option.map (fun l ->
-            sprintf "%A" l.Gap
-        )
+            let boundingBox = 
+                renderCommands
+                |> List.tryHead
+                |> Option.map (fun rc ->
+                    sprintf "%A" rc.BoundingBox
+                )
+            let element =
+                getElement tree selectedId
 
-    let alignment = 
-        layout
-        |> Option.map (fun l ->
-            sprintf "%A" l.ChildAlignment
+            let layout =
+                element
+                |> Option.map (fun e ->
+                    let layout = getLayout e
+                    layout
+                )
+
+            let layoutDirection =
+                layout
+                |> Option.map (fun l ->
+                    sprintf "%A" l.Direction
+                )
+            
+            let sizing = 
+                layout
+                |> Option.map (fun l ->
+                    sprintf "width: %A\nheight: %A" l.Sizing.Width l.Sizing.Height
+                )
+
+            let padding = 
+                layout
+                |> Option.map (fun l ->
+                    sprintf "%A" l.Padding
+                )
+
+            let gap = 
+                layout
+                |> Option.map (fun l ->
+                    sprintf "%A" l.Gap
+                )
+
+            let alignment = 
+                layout
+                |> Option.map (fun l ->
+                    sprintf "%A" l.ChildAlignment
+                )
+
+            state
+            |> openContainerElement sectionConfig
+            |> addDebugTitleRow "Layout Config" name
+            |> addDebugDetailRow "Name" name
+            |> addDebugDetailRow "Number" num
+            |> addDebugDetailRow "Bounding Box" boundingBox
+            |> addDebugDetailRow "Layout Direction" layoutDirection
+            |> addDebugDetailRow "Sizing" sizing
+            |> addDebugDetailRow "Padding" padding
+            |> addDebugDetailRow "Gap" gap
+            |> addDebugDetailRow "Alignment" alignment
+            |> addRenderCommandDetails renderCommands
+            |> closeOpenElement
         )
+        |> Option.defaultValue
+            state
+            |> openContainerElement sectionConfig
+            |> addDebugTitleRow "Layout Config" None
+            |> closeOpenElement
+
+let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messagesCount state =
+    let showMessages = (fun (pointerState: PointerState) -> 
+        if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate ShowMessages) else ()
+    )
+
+    let rowConfig =
+        [
+            attrs.size { Width fillSpace}
+            attrs.pad { All 5us }
+            attrs.gap 5us
+            attrs.onHover showMessages
+        ]
+        |> Attributes.Funcs.buildContainerConfig 
     
+    let textConfig =
+        [
+            txt.fontId "default"
+            txt.fontColor DebugColors.textColor
+        ]
+        |> Attributes.Funcs.buildTextConfig
+    
+    let rowText =
+        match messagesCount with
+        | mc when mc <= 0 -> "No Warnings or Errors"
+        | 1 -> "1 Warning or Error"
+        | x -> sprintf "%d Warnings or Errors" x
+
     state
-    |> openContainerElement sectionConfig
-    |> addDebugTitleRow "Layout Config" name
-    |> addDebugDetailRow "Name" name
-    |> addDebugDetailRow "Number" num
-    |> addDebugDetailRow "Bounding Box" boundingBox
-    |> addDebugDetailRow "Layout Direction" layoutDirection
-    |> addDebugDetailRow "Sizing" sizing
-    |> addDebugDetailRow "Padding" padding
-    |> addDebugDetailRow "Gap" gap
-    |> addDebugDetailRow "Alignment" alignment
-    |> addRenderCommandDetails renderCommands
+    |> openContainerElement rowConfig
+    |> addTextElement textConfig rowText
     |> closeOpenElement
 
 let createDebugSidebar inbox finalize (state: ElementContextState) (renderCommands: RenderCommand list) =
@@ -598,6 +700,10 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
 
         let sidebar = 
             Element.element sidebarConfig debugSidebarId
+        
+        let messageCount =
+            state.Messages
+            |> List.length
 
         let debugState = 
             { state with
@@ -606,8 +712,9 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
                 OpenElements = [sidebar];
             }
             |> addDebugTitleRow "Debug Tools" None
+            |> addShowMessagesRow inbox messageCount
             |> createDebugElements inbox state.Tree renderCommandsMap
-            |> addDebugDetailSection renderCommandsMap state.Tree
+            |> addDebugDetailSection inbox renderCommandsMap state.Tree
             |> closeOpenElements
             |> finalize
         

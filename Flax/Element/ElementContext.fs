@@ -797,6 +797,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             Width = width
             Height = height
             ScrollOffsets = Map.empty
+            Messages = []
         }
 
     static let updateElementContext inbox state msg =
@@ -892,6 +893,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 Width = state.Width
                 Height = state.Height
                 ScrollOffsets = finalState.ScrollOffsets
+                Messages = []
             }
 
     let agent = MailboxProcessor.Start(fun inbox ->

@@ -19,6 +19,7 @@ type DebugModel =
         ShowDebug: bool;
         SelectedId: ElementId Option;
         ElementStates: ElementStateMap;
+        ShowMessages: bool;
     }
 and ElementStateMap = Map<ElementId, ElementDebugState>
 
@@ -71,6 +72,8 @@ type ElementScrollOffset = {
     ClipVertical: bool;
 }
 
+type ElementMessage = ElementId * ConfigMessage
+
 type ElementContextState = {
     SequenceNumber: int;
     Tree: ElementTree;
@@ -82,7 +85,8 @@ type ElementContextState = {
     DebugState: DebugModel;
     Width: float32;
     Height: float32;
-    ScrollOffsets: Map<ElementId, ElementScrollOffset>
+    ScrollOffsets: Map<ElementId, ElementScrollOffset>;
+    Messages: ElementMessage list;
 }
 
 type ElementContextMessage
@@ -101,6 +105,8 @@ and DebugMessage
     = SelectElement of ElementId
     | Deselect
     | ToggleExpandElement of ElementId
+    | ShowMessages
+    | SelectMessage of ElementId
 and MouseScrollData =
     {
         Delta: Vector2;

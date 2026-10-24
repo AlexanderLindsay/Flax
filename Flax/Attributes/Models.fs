@@ -152,12 +152,7 @@ let fillSpace =
     Percent 1f
 
 let percent size =
-    Percent
-    <| 
-        match size with
-        | s when s > 1f -> s / 100f
-        | s when s < 0f -> 0f
-        | _ -> size
+    Percent size
 
 let defaultSize =
     {
