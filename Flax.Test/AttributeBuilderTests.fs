@@ -4,17 +4,17 @@ open Expecto
 
 open Flax.Attributes.Builders
 open Flax.Attributes.Models
+open Flax.Helpers
+open FsCheck.FSharp
 
-let attributeToPadding attribute =
-    match attribute with
-    | Padding p -> Some p
-    | _ -> None
+let checkPaddingValues attribute expected =
+    let actual =
+        attribute
+        |> function
+        | Padding padding -> Some padding
+        | _ -> None
 
-let checkPaddingValues actual expected =
-    let actualPadding =
-        actual
-        |> attributeToPadding
-    Expect.equal actualPadding (Some expected) "Padding"
+    Expect.equal actual (Some expected) "Padding"
 
 let createPaddingTest buildPadding expected =
     let pad = PaddingBuilder ()
@@ -22,6 +22,58 @@ let createPaddingTest buildPadding expected =
 
     Expect.isCase padding <@ fun _ -> Padding expected @> "should create padding attribute"
     checkPaddingValues padding expected
+
+let compareSizingAxis actual expected message =
+    match actual, expected with
+    | Fit (actualMin, actualMax), Fit (expectedMin, expectedMax) ->
+        Expect.float32Close Accuracy.highf actualMin expectedMin ("min " + message)
+        Expect.float32Close Accuracy.highf actualMax expectedMax ("max" + message)
+    | Grow (actualMin, actualMax), Grow (expectedMin, expectedMax) ->
+        Expect.float32Close Accuracy.highf actualMin expectedMin ("min" + message)
+        Expect.float32Close Accuracy.highf actualMax expectedMax ("max" + message)
+    | Fixed actual, Fixed expected ->
+        Expect.float32Close Accuracy.highf actual expected ("fixed" + message)
+    | Percent actual, Percent expected ->
+        Expect.float32Close Accuracy.highf actual expected ("percent" + message)
+    | a, b ->
+        Expect.equal a b message
+
+let checkSizingValues attribute expected =
+    let actual =
+        attribute
+        |> function
+        | Sizing sizing -> Some sizing
+        | _ -> None
+    
+    Expect.isSome actual "Should be of Attribute type Sizing"
+    compareSizingAxis actual.Value.Width expected.Width "width"
+    compareSizingAxis actual.Value.Height expected.Height "height"
+
+let createSizingTest buildSizing expected =
+    let size = SizingBuilder ()
+    let sizing = buildSizing size
+
+    Expect.isCase sizing <@ fun _ -> Sizing expected @> "should create sizing attribute"
+    checkSizingValues sizing expected
+
+let normalFloatTo32 (nf: FsCheck.NormalFloat) =
+    nf.Get
+    |> float32
+
+type SizingAxisGen =
+    static member SizingAxis () =
+        Gen.oneof [
+            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.two |> Gen.map (fun t -> Fit t)
+            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.two |> Gen.map (fun t -> Grow t)
+            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.map (fun s -> Fixed s)
+            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.filter (fun p -> p >= 0f || p <= 1f) |> Gen.map (fun p -> Percent p)
+        ]
+        |> Arb.fromGen
+
+let sizingConfig =
+    { FsCheckConfig.defaultConfig with 
+        arbitrary = [typeof<SizingAxisGen>]
+    }
 
 [<Tests>]
 let flaxAttributeBuilderTests =
@@ -154,5 +206,30 @@ let flaxAttributeBuilderTests =
                 }
 
                 createPaddingTest (fun pad -> pad { Left left; All all }) expected
+        ]
+
+        testList "sizing" [
+            testPropertyWithConfig sizingConfig "Set Width Size" <| fun width ->
+                let expected = {
+                    Width = width
+                    Height = Fit (0f, floatMax)
+                }
+
+                createSizingTest (fun size -> size { Width (width) }) expected
+            testPropertyWithConfig sizingConfig "Set Height Size" <| fun height ->
+                let expected = {
+                    Width = Fit (0f, floatMax)
+                    Height = height
+                }
+
+                createSizingTest (fun size -> size { Height height }) expected
+            testPropertyWithConfig sizingConfig "Set Both" <| fun width height ->
+                let expected = {
+                    Width = width
+                    Height = height
+                }
+
+                createSizingTest (fun size -> size { Width width; Height height }) expected
+
         ]
     ]
