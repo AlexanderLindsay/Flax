@@ -14,6 +14,7 @@ let DEBUG_PROPERTIES_HEIGHT = 300f
 
 module DebugColors = 
     let backgroundColor = Colors.Custom 68 17 81 255
+    let hoverColor = Colors.Custom 125 125 125 255
     let evenRowColor = Colors.Custom 20 20 20 255
     let oddRowColor = Colors.Custom 75 75 75 255
     let borderColor = Colors.Custom 200 200 200 255
@@ -108,6 +109,9 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
                 All (1us, DebugColors.borderColor)
             }
             attrs.onHover toggleExpand
+            attrs.hover [
+                attrs.backgroundColor DebugColors.hoverColor
+            ]
         ]
         |> Attributes.Funcs.buildContainerConfig
     
@@ -227,6 +231,9 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
             attrs.pad { All 5us }
             attrs.gap 15us
             attrs.onHover setSelected
+            attrs.hover [
+                attrs.backgroundColor DebugColors.hoverColor
+            ]
         ]
         |> Attributes.Funcs.buildContainerConfig
     
@@ -420,6 +427,9 @@ let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state 
             attrs.pad { All 5us }
             attrs.gap 5us
             attrs.onHover select
+            attrs.hover [
+                attrs.backgroundColor DebugColors.hoverColor
+            ]
         ]
         |> Attributes.Funcs.buildContainerConfig 
 
@@ -579,6 +589,10 @@ let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messages
             attrs.pad { All 5us }
             attrs.gap 5us
             attrs.onHover showMessages
+            attrs.border { Bottom (1us, DebugColors.borderColor) }
+            attrs.hover [
+                attrs.backgroundColor DebugColors.hoverColor
+            ]
         ]
         |> Attributes.Funcs.buildContainerConfig 
     

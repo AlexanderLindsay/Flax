@@ -143,14 +143,29 @@ let constructElementId state configId =
 let openContainerElement (elementConfig: ContainerElementConfig) (state: ElementContextState) =
     let id = constructElementId state elementConfig.Id
 
+    let isHovered =
+        state.PreviousLayout
+        |> List.where (fun rc -> rc.Id = id)
+        |> List.tryHead
+        |> Option.map (fun rc ->
+            checkInBox rc.BoundingBox state.PointerState.Position
+        )
+        |> Option.defaultValue false
+    
+    let elementConfig' =
+        if isHovered then 
+            elementConfig.HoverAttributes
+            |> Attributes.Funcs.overrideContainerConfig elementConfig
+        else elementConfig
+
     let messages =
-        validateContainer elementConfig
+        validateContainer elementConfig'
         |> List.map (fun cm -> id, cm)
 
-    let element = Element.element elementConfig id
+    let element = Element.element elementConfig' id
 
     let scrollOffsets = 
-        match elementConfig.ClipHorizontal || elementConfig.ClipVertical with
+        match elementConfig'.ClipHorizontal || elementConfig'.ClipVertical with
         | false -> state.ScrollOffsets
         | true ->
             state.ScrollOffsets
@@ -160,8 +175,8 @@ let openContainerElement (elementConfig: ContainerElementConfig) (state: Element
                     Offset = vec 0f 0f;
                     ScrollContainerDimensions = element.Dimensions;
                     ContentDimensions = element.Dimensions;
-                    ClipHorizontal = elementConfig.ClipHorizontal;
-                    ClipVertical = elementConfig.ClipVertical;
+                    ClipHorizontal = elementConfig'.ClipHorizontal;
+                    ClipVertical = elementConfig'.ClipVertical;
                 }
                 |> Some
             )

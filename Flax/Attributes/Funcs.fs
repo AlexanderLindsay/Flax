@@ -82,10 +82,16 @@ let handleAttributes config attribute =
         { config with ClipVertical = true }
     | Custom handler ->
         { config with Custom = Some handler }
+    | HoverAttributes attributes ->
+        { config with HoverAttributes = attributes }
 
 let buildContainerConfig attributes =
     attributes
     |> List.fold handleAttributes emptyContainerConfig
+
+let overrideContainerConfig existingConfig attributes =
+    attributes
+    |> List.fold handleAttributes existingConfig
 
 let buildTextConfig attributes =
     attributes

@@ -62,6 +62,7 @@ type ContainerElementConfig =
         Custom: (BoundingBox -> unit) option;
         OnHover: (PointerState -> unit) option;
         OnExit: (PointerState -> unit) option;
+        HoverAttributes: Attributes list;
     } 
 
 type ImageElementConfig =
@@ -148,6 +149,7 @@ let emptyContainerConfig =
         Floating = None;
         OnHover = None;
         OnExit = None;
+        HoverAttributes = [];
     }
 
 let emptyImageConfig =

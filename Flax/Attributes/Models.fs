@@ -82,6 +82,7 @@ type Attributes
     | CaptureMode of PointerCaptureMode
     | AttachTo of AttachTo
     | AspectRatio of float32
+    | HoverAttributes of Attributes list
 and LayoutDirection
     = LeftToRight
     | TopToBottom

@@ -72,6 +72,9 @@ module attrs =
 
     let pad = PaddingBuilder ()
 
+    let hover attributes =
+        HoverAttributes attributes
+
 module txt =
     let fontId fontId =
         FontId fontId
