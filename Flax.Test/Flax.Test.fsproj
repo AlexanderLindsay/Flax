@@ -8,7 +8,8 @@
 
   <ItemGroup>
     <Compile Include="ElementTreeTests.fs" />
-    <Compile Include="AttributeBuilderTests.fs" />
+    <Compile Include="AttributeValidationTests.fs" />
+    <Compile Include="AttributeBuildersTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
 

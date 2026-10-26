@@ -12,6 +12,7 @@
     <Compile Include="FontMeasurement.fs" />
     <Compile Include="Attributes/Models.fs" />
     <Compile Include="Attributes/Configs.fs" />
+    <Compile Include="Attributes/Validation.fs" />
     <Compile Include="Attributes/Builders.fs" />
     <Compile Include="Attributes/Funcs.fs" />
     <Compile Include="Attributes/attrs.fs" />

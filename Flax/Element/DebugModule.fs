@@ -460,8 +460,8 @@ let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state 
         
         let messageText =
             match m with
-            | Warning w -> sprintf "Warning | %s" w
-            | Error e -> sprintf "Error   | %s" e
+            | WarningMessage w -> sprintf "Warning | %s" w
+            | ErrorMessage e -> sprintf "Error   | %s" e
 
         st
         |> openContainerElement (rowConfig id)

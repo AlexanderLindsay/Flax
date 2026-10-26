@@ -6,6 +6,7 @@ open ElementTreeModule
 open Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Configs
+open Flax.Attributes.Validation
 open ElementContextModels
 
 let clampSize axis size =
