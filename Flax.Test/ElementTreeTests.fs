@@ -8,7 +8,7 @@ open Flax.ElementTreeModule
 
 [<Tests>]
 let elementTreeTests =
-  testList "elementTree" [
+  testList "Element Tree" [
     testCase "empty tree" <| fun _ ->
       let tree = emptyTree
 

@@ -5,7 +5,7 @@ open Expecto
 open Flax.Attributes.Builders
 open Flax.Attributes.Models
 open Flax.Helpers
-open FsCheck.FSharp
+open Tests.Generators
 
 let checkPaddingValues attribute expected =
     let actual =
@@ -62,38 +62,6 @@ let createSizingTest buildSizing expected =
     Expect.isCase sizing <@ fun _ -> Sizing expected @> "should create sizing attribute"
     checkSizingValues sizing expected
 
-let normalFloatTo32 (nf: FsCheck.NormalFloat) =
-    nf.Get
-    |> float32
-
-type SizingAxisGen =
-    static member SizingAxis () =
-        Gen.oneof [
-            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.two |> Gen.map (fun t -> Fit t)
-            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.two |> Gen.map (fun t -> Grow t)
-            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.map (fun s -> Fixed s)
-            ArbMap.defaults |> ArbMap.generate<FsCheck.NormalFloat> |> Gen.map normalFloatTo32 |> Gen.filter (fun p -> p >= 0f || p <= 1f) |> Gen.map (fun p -> Percent p)
-        ]
-        |> Arb.fromGen
-
-let sizingConfig =
-    { FsCheckConfig.defaultConfig with 
-        arbitrary = [typeof<SizingAxisGen>]
-    }
-
-type ColorGen =
-    static member Color () =
-        ArbMap.defaults |> ArbMap.generate<int> |> Gen.filter (fun i -> i >= 0 && i <= 255) |> Gen.four |> Gen.map (fun t -> 
-            let r,g,b,a = t
-            Flax.ColorModule.color r g b a
-        )
-        |> Arb.fromGen
-
-let borderConfig =
-    { FsCheckConfig.defaultConfig with 
-        arbitrary = [typeof<ColorGen>]
-    }
-
 let createBorderTest buildBorder expected message =
     let builder = BorderBuilder ()
     let border = buildBorder builder
@@ -109,7 +77,7 @@ let createBorderTest buildBorder expected message =
 
 [<Tests>]
 let flaxAttributeBuildersTests =
-    testList "flaxAttributeBuilders" [
+    testList "Attribute Builders" [
 
         testList "padding" [
             testCase "padding-zero" <| fun _ ->
@@ -384,7 +352,7 @@ let flaxAttributeBuildersTests =
         ]
 
         testList "Borders" [
-            testPropertyWithConfig borderConfig "Left" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "Left" <| fun width color ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = width; BorderColor = color };
@@ -394,7 +362,7 @@ let flaxAttributeBuildersTests =
                     }
                 
                 createBorderTest (fun builder -> builder { Left (width, color) }) expected "Left"
-            testPropertyWithConfig borderConfig "Right" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "Right" <| fun width color ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
@@ -404,7 +372,7 @@ let flaxAttributeBuildersTests =
                     }
                 
                 createBorderTest (fun builder -> builder { Right (width, color) }) expected "Right"
-            testPropertyWithConfig borderConfig "Top" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "Top" <| fun width color ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
@@ -414,7 +382,7 @@ let flaxAttributeBuildersTests =
                     }
                 
                 createBorderTest (fun builder -> builder { Top (width, color) }) expected "Top"
-            testPropertyWithConfig borderConfig "Bottom" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "Bottom" <| fun width color ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
@@ -424,7 +392,7 @@ let flaxAttributeBuildersTests =
                     }
                 
                 createBorderTest (fun builder -> builder { Bottom (width, color) }) expected "Bottom"
-            testPropertyWithConfig borderConfig "All" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "All" <| fun width color ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = width; BorderColor = color };
@@ -434,7 +402,7 @@ let flaxAttributeBuildersTests =
                     }
                 
                 createBorderTest (fun builder -> builder { All (width, color) }) expected "All"
-            testPropertyWithConfig borderConfig "Each" <| fun leftWidth leftColor rightWidth rightColor topWidth topColor bottomWidth bottomColor ->
+            testPropertyWithConfig colorGenConfig "Each" <| fun leftWidth leftColor rightWidth rightColor topWidth topColor bottomWidth bottomColor ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = leftWidth; BorderColor = leftColor };
@@ -449,7 +417,7 @@ let flaxAttributeBuildersTests =
                     Top (topWidth, topColor) 
                     Bottom (bottomWidth, bottomColor) 
                 }) expected "Each"
-            testPropertyWithConfig borderConfig "Override Left" <| fun allWidth allColor leftWidth leftColor ->
+            testPropertyWithConfig colorGenConfig "Override Left" <| fun allWidth allColor leftWidth leftColor ->
                 let expected = 
                     {
                         LeftBorder = { BorderWidth = leftWidth; BorderColor = leftColor };

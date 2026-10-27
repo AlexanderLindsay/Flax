@@ -1,4 +1,5 @@
-﻿module Flax.Test
+﻿module Tests.Main
+
 open Expecto
 
 [<EntryPoint>]

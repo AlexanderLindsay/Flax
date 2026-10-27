@@ -6,8 +6,9 @@ open Flax.Attributes.Configs
 
 let zeroOrGreater = sprintf "%s must be => 0"
 let lessThanEqualMax = sprintf "%s must be <= %d"
-let minLessThanMax = sprintf "%s Minimum must be <= Maximum"
-let percentLimits = sprintf "%s must be >= 0 and <= 1.0"
+let minLessThanMax = sprintf "%s Minimum (%f) must be <= Maximum (%f)"
+let percentLowerLimit = sprintf "%s must be >= 0"
+let percentUpperLimit = sprintf "%s should be <= 1.0"
 
 let validateColor label (color: Color) =
     [
@@ -30,36 +31,46 @@ let validateSize axis sizing =
         | Fit (min, max) ->
             if min < 0f then yield ErrorMessage <| zeroOrGreater (axis + " Fit Minimum")
             if max < 0f then yield ErrorMessage <| zeroOrGreater (axis + " Fit Maximum")
-            if min > max then yield ErrorMessage <| minLessThanMax (axis + " Fit")
+            if min > max then yield ErrorMessage <| minLessThanMax (axis + " Fit") min max
         | Fixed fs ->
             if fs < 0f then yield ErrorMessage <| zeroOrGreater (axis + " Fixed Size")
         | Grow (min, max) ->
             if min < 0f then yield ErrorMessage <| zeroOrGreater (axis + " Grow Minimum")
             if max < 0f then yield ErrorMessage <| zeroOrGreater (axis + " Grow Maximum")
-            if min > max then yield ErrorMessage <| minLessThanMax (axis + " Grow")
+            if min > max then yield ErrorMessage <| minLessThanMax (axis + " Grow") min max
         | Percent p ->
-            if p < 0f then yield ErrorMessage <| percentLimits (axis + " Percent")
+            if p < 0f then yield ErrorMessage <| percentLowerLimit (axis + " Percent")
+            if p > 1f then yield WarningMessage <| percentUpperLimit (axis + " Percent")
     }
 
 let validateBorders borders =
-    seq {
-        if borders.LeftBorder.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater "Left Border"
-        yield! validateColor "Left Border" borders.LeftBorder.BorderColor
-        if borders.RightBorder.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater "Right Border"
-        yield! validateColor "Right Border" borders.RightBorder.BorderColor
-        if borders.TopBorder.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater "Top Border"
-        yield! validateColor "Top Border" borders.TopBorder.BorderColor
-        if borders.BottomBorder.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater "Bottom Border"
-        yield! validateColor "Bottom Border" borders.BottomBorder.BorderColor
-    }
+    [
+        borders.LeftBorder, "Left";
+        borders.RightBorder, "Right";
+        borders.TopBorder, "Top";
+        borders.BottomBorder, "Bottom";
+    ]
+    |> List.toSeq
+    |> Seq.collect (fun (border, name) ->
+        seq {
+            if border.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater (name + " Border")
+            yield! validateColor ( name + " Border") border.BorderColor
+        }
+    )
 
 let validateCornerRadius cornerRadius =
-    seq {
-        if cornerRadius.TopLeft < 0f then yield ErrorMessage <| zeroOrGreater "Top Left Corner Radius"
-        if cornerRadius.TopRight < 0f then yield ErrorMessage <| zeroOrGreater "Top Right Corner Radius"
-        if cornerRadius.BottomLeft < 0f then yield ErrorMessage <| zeroOrGreater "Bottom Left Corner Radius"
-        if cornerRadius.BottomRight < 0f then yield ErrorMessage <| zeroOrGreater "Bottom Right Corner Radius"
-    }
+    [
+        cornerRadius.TopLeft, "Top Left";
+        cornerRadius.TopRight, "Top Right";
+        cornerRadius.BottomLeft, "Bottom Left";
+        cornerRadius.BottomRight, "Bottom Right";
+    ]
+    |> List.toSeq
+    |> Seq.collect (fun (corner, name) ->
+        seq {
+            if corner < 0f then yield ErrorMessage <| zeroOrGreater ( name + " Corner Radius")
+        }
+    )
 
 let validateFloating floating =
     floating
