@@ -463,4 +463,135 @@ let flaxAttributeValidationTests =
 
                 Expect.equal actual expected "text color"
         ]
+        testList "Image Config" [
+            testCase "image id" <| fun _ ->
+                let imageConfig =
+                    {
+                        Id = None
+                        ImageId = "test"
+                        CornerRadius = 
+                            {
+                                TopLeft = 0f
+                                TopRight = 0f
+                                BottomLeft = 0f
+                                BottomRight = 0f
+                            }
+                        ImageTint = None
+                        Width = 0f
+                        Height = 0f
+                    }
+                
+                let actual = validateImage imageConfig
+
+                Expect.isEmpty actual "missing image id"
+            testCase "image id - missing" <| fun _ ->
+                let imageConfig =
+                    {
+                        Id = None
+                        ImageId = ""
+                        CornerRadius = 
+                            {
+                                TopLeft = 0f
+                                TopRight = 0f
+                                BottomLeft = 0f
+                                BottomRight = 0f
+                            }
+                        ImageTint = None
+                        Width = 0f
+                        Height = 0f
+                    }
+                
+                let actual = validateImage imageConfig
+
+                let expected =
+                    [
+                        ErrorMessage "Image Id can not be null"
+                    ]
+
+                Expect.equal actual expected "missing image id"
+            testPropertyWithConfig invalidColorGenConfig "image tint" <| fun tint ->
+                let imageConfig =
+                    {
+                        Id = None
+                        ImageId = "test"
+                        CornerRadius = 
+                            {
+                                TopLeft = 0f
+                                TopRight = 0f
+                                BottomLeft = 0f
+                                BottomRight = 0f
+                            }
+                        ImageTint = Some tint
+                        Width = 0f
+                        Height = 0f
+                    }
+                
+                let actual = validateImage imageConfig
+
+                let expected =
+                    validateColor "Image Tint" tint
+                    |> List.ofSeq
+
+                Expect.equal actual expected "image tint"
+            testProperty "corner radius" <| fun tlNF trNF blNF brNF ->
+                let tl = normalFloatTo32 tlNF
+                let tr = normalFloatTo32 trNF
+                let bl = normalFloatTo32 blNF
+                let br = normalFloatTo32 brNF
+
+                let imageConfig =
+                    {
+                        Id = None
+                        ImageId = "test"
+                        CornerRadius = 
+                            {
+                                TopLeft = tl
+                                TopRight = tr
+                                BottomLeft = bl
+                                BottomRight = br
+                            }
+                        ImageTint = None
+                        Width = 0f
+                        Height = 0f
+                    }
+                
+                let actual = validateImage imageConfig
+
+                let expected =
+                    validateCornerRadius imageConfig.CornerRadius
+                    |> List.ofSeq
+
+                Expect.equal actual expected "image corner radius"
+            testProperty "image width height" <| fun widthNF heightNF ->
+                let width = normalFloatTo32 widthNF
+                let height = normalFloatTo32 heightNF
+
+                let imageConfig =
+                    {
+                        Id = None
+                        ImageId = "test"
+                        CornerRadius = 
+                            {
+                                TopLeft = 0f
+                                TopRight = 0f
+                                BottomLeft = 0f
+                                BottomRight = 0f
+                            }
+                        ImageTint = None
+                        Width = width
+                        Height = height
+                    }
+                
+                let actual = validateImage imageConfig
+
+                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let expected =
+                    seq {
+                        if width < 0f then yield ErrorMessage <| lessThanZeroMsg "Image Width"
+                        if height < 0f then yield ErrorMessage <| lessThanZeroMsg "Image Height"
+                    }
+                    |> List.ofSeq
+
+                Expect.equal actual expected "image Width and Height"
+        ]
     ]
