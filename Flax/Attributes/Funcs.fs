@@ -43,7 +43,7 @@ let handleAttributes config attribute =
         config
         |> updateLayout (fun l -> { l with AspectRatio = ratio })
     | BackgroundColor color ->
-        { config with BackgroundColor = color }
+        { config with BackgroundColor = Some color }
     | Borders borderData ->
         { config with Borders = borderData }
     | Attributes.CornerRadius cr ->

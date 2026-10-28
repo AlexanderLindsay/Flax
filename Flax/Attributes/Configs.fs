@@ -53,7 +53,7 @@ type ContainerElementConfig =
     {
         Id: string option;
         Layout: LayoutConfig;
-        BackgroundColor: Color;
+        BackgroundColor: Color option;
         Borders: BorderData;
         CornerRadius: CornerRadius;
         Floating: FloatingConfig option;
@@ -99,13 +99,16 @@ let emptyFloatingConfig =
         CaptureMode = Passthrough
     }
 
+let emptyPadding =
+    {
+        Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
+    }
+
 let emptyLayout =
     {
         Sizing = defaultSize
         Direction = LeftToRight
-        Padding = {
-            Left = 0us; Right = 0us; Top = 0us; Bottom = 0us;
-        }
+        Padding = emptyPadding
         Gap = 0us
         ChildAlignment = {
             X = Left;
@@ -140,7 +143,7 @@ let emptyContainerConfig =
     {
         Id = None;
         Layout = emptyLayout;
-        BackgroundColor = Colors.Transparent;
+        BackgroundColor = None;
         Borders = emptyBorders;
         CornerRadius = emptyCornerRadius;
         ClipHorizontal = false;

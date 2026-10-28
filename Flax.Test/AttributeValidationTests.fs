@@ -14,7 +14,7 @@ let flaxAttributeValidationTests =
             testCase "red less than zero | -200" <| fun _ ->
                 let label = "test"
                 let r = -200
-                let msg = sprintf "%s must be => 0" (label + ".Red")
+                let msg = sprintf "%s must be >= 0" (label + ".Red")
                 let color = Flax.ColorModule.color r 0 0 0
 
                 let actual = validateColor label color
@@ -24,7 +24,7 @@ let flaxAttributeValidationTests =
             testCase "red less than zero | -1" <| fun _ ->
                 let label = "test"
                 let r = -1
-                let msg = sprintf "%s must be => 0" (label + ".Red")
+                let msg = sprintf "%s must be >= 0" (label + ".Red")
                 let color = Flax.ColorModule.color r 0 0 0
 
                 let actual = validateColor label color
@@ -34,7 +34,7 @@ let flaxAttributeValidationTests =
             testCase "green less than zero | -1" <| fun _ ->
                 let label = "test"
                 let g = -1
-                let msg = sprintf "%s must be => 0" (label + ".Green")
+                let msg = sprintf "%s must be >= 0" (label + ".Green")
                 let color = Flax.ColorModule.color 0 g 0 0
 
                 let actual = validateColor label color
@@ -44,7 +44,7 @@ let flaxAttributeValidationTests =
             testCase "blue less than zero | -1" <| fun _ ->
                 let label = "test"
                 let b = -1
-                let msg = sprintf "%s must be => 0" (label + ".Blue")
+                let msg = sprintf "%s must be >= 0" (label + ".Blue")
                 let color = Flax.ColorModule.color 0 0 b 0
 
                 let actual = validateColor label color
@@ -54,7 +54,7 @@ let flaxAttributeValidationTests =
             testCase "alpha less than zero | -1" <| fun _ ->
                 let label = "test"
                 let a = -1
-                let msg = sprintf "%s must be => 0" (label + ".Alpha")
+                let msg = sprintf "%s must be >= 0" (label + ".Alpha")
                 let color = Flax.ColorModule.color 0 0 0 a
 
                 let actual = validateColor label color
@@ -138,9 +138,9 @@ let flaxAttributeValidationTests =
 
                 let axis = "test"
 
-                let actual = validateSize axis size
+                let actual = validateSizeAxis axis size
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let minLessThanMaxMsg = sprintf "%s Minimum (%f) must be <= Maximum (%f)"
 
                 let expected = seq {
@@ -159,9 +159,9 @@ let flaxAttributeValidationTests =
 
                 let axis = "test"
 
-                let actual = validateSize axis size
+                let actual = validateSizeAxis axis size
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let minLessThanMaxMsg = sprintf "%s Minimum (%f) must be <= Maximum (%f)"
 
                 let expected = seq {
@@ -178,9 +178,9 @@ let flaxAttributeValidationTests =
                 let size = Fixed fixedSize
 
                 let axis = "test"
-                let actual = validateSize axis size
+                let actual = validateSizeAxis axis size
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected = seq {
                     if fixedSize < 0f then yield ErrorMessage <| lessThanZeroMsg (axis + " Fixed Size")
                 }
@@ -193,7 +193,7 @@ let flaxAttributeValidationTests =
                 let size = Percent percent
 
                 let axis = "test"
-                let actual = validateSize axis size
+                let actual = validateSizeAxis axis size
 
                 let percentLowerMsg = sprintf "%s must be >= 0"
                 let percentUpperMsg = sprintf "%s should be <= 1.0"
@@ -205,6 +205,19 @@ let flaxAttributeValidationTests =
 
                 Expect.sequenceContainsOrder actual expected "percent messages"
 
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+            testPropertyWithConfig sizingConfig "Sizing" <| fun width height ->
+                let sizing = { Width = width; Height = height }
+
+                let actual = validateSize sizing
+
+                let expected =
+                    seq {
+                        yield! validateSizeAxis "Width" sizing.Width
+                        yield! validateSizeAxis "Height" sizing.Height
+                    }
+                
+                Expect.sequenceContainsOrder actual expected "Sizing"
                 if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
         ]
         testList "Borders" [
@@ -221,7 +234,7 @@ let flaxAttributeValidationTests =
                 
                 let actual = validateBorders borders
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected =
                     seq {
                         if l < 0us then yield ErrorMessage <| lessThanZeroMsg "Left Border"
@@ -271,7 +284,7 @@ let flaxAttributeValidationTests =
                 
                 let actual = validateCornerRadius corners
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected = seq {
                     if radius < 0f then yield ErrorMessage <| lessThanZeroMsg "Top Left Corner Radius"
                 }
@@ -296,7 +309,7 @@ let flaxAttributeValidationTests =
                 
                 let actual = validateCornerRadius corners
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected = seq {
                     if tl < 0f then yield ErrorMessage <| lessThanZeroMsg "Top Left Corner Radius"
                     if tr < 0f then yield ErrorMessage <| lessThanZeroMsg "Top Right Corner Radius"
@@ -372,7 +385,7 @@ let flaxAttributeValidationTests =
                 
                 let actual = validateFloating <| Some config
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected = seq {
                     if x < 0f then yield ErrorMessage <| lessThanZeroMsg "Floating Expand X"
                     if y < 0f then yield ErrorMessage <| lessThanZeroMsg "Floating Expand Y"
@@ -439,6 +452,7 @@ let flaxAttributeValidationTests =
                     |> List.ofSeq
 
                 Expect.equal actual expected "text color"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
             testPropertyWithConfig invalidColorGenConfig "invalid color and font id" <| fun textColor ->
                 let textConfig =
                     {
@@ -533,6 +547,7 @@ let flaxAttributeValidationTests =
                     |> List.ofSeq
 
                 Expect.equal actual expected "image tint"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
             testProperty "corner radius" <| fun tlNF trNF blNF brNF ->
                 let tl = normalFloatTo32 tlNF
                 let tr = normalFloatTo32 trNF
@@ -562,6 +577,7 @@ let flaxAttributeValidationTests =
                     |> List.ofSeq
 
                 Expect.equal actual expected "image corner radius"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
             testProperty "image width height" <| fun widthNF heightNF ->
                 let width = normalFloatTo32 widthNF
                 let height = normalFloatTo32 heightNF
@@ -584,7 +600,7 @@ let flaxAttributeValidationTests =
                 
                 let actual = validateImage imageConfig
 
-                let lessThanZeroMsg = sprintf "%s must be => 0"
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
                 let expected =
                     seq {
                         if width < 0f then yield ErrorMessage <| lessThanZeroMsg "Image Width"
@@ -592,6 +608,140 @@ let flaxAttributeValidationTests =
                     }
                     |> List.ofSeq
 
-                Expect.equal actual expected "image Width and Height"
+                Expect.equal actual expected "Image Width and Height"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+        ]
+
+        testList "Padding" [
+            testProperty "padding" <| fun l t r b ->
+
+                let padding =
+                    {
+                        Left = l;
+                        Right = r;
+                        Top = t;
+                        Bottom = b;
+                    }
+                
+                let actual = validatePadding padding
+
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
+                let expected = 
+                    seq {
+                        if l < 0us then yield ErrorMessage <| lessThanZeroMsg "Left Padding"
+                        if t < 0us then yield ErrorMessage <| lessThanZeroMsg "Top Padding"
+                        if r < 0us then yield ErrorMessage <| lessThanZeroMsg "Right Padding"
+                        if b < 0us then yield ErrorMessage <| lessThanZeroMsg "Bottom Padding"
+                    }
+                
+                Expect.sequenceContainsOrder actual expected "Padding"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+        ]
+        testList "Layout" [
+            testProperty "aspect ratio" <| fun ratioNF ->
+                let ratio = normalFloatTo32 ratioNF
+                let layout =
+                    {
+                        Sizing = defaultSize
+                        Direction = LeftToRight
+                        Padding = emptyPadding
+                        Gap = 0us
+                        ChildAlignment = {
+                            X = Left;
+                            Y = Top;
+                        }
+                        AspectRatio = ratio
+                    }
+                
+                let actual = validateLayout layout
+
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
+                let expected = 
+                    seq {
+                        if ratio < 0f then yield ErrorMessage <| lessThanZeroMsg "Aspect Ratio"
+                    }
+                
+                Expect.sequenceContainsOrder actual expected "Aspect Ratio"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+            testProperty "gap" <| fun gap ->
+                let layout =
+                    {
+                        Sizing = defaultSize
+                        Direction = LeftToRight
+                        Padding = emptyPadding
+                        Gap = gap
+                        ChildAlignment = {
+                            X = Left;
+                            Y = Top;
+                        }
+                        AspectRatio = 0f
+                    }
+                
+                let actual = validateLayout layout
+
+                let lessThanZeroMsg = sprintf "%s must be >= 0"
+                let expected = 
+                    seq {
+                        if gap < 0us then yield ErrorMessage <| lessThanZeroMsg "Gap"
+                    }
+                
+                Expect.sequenceContainsOrder actual expected "Gap"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+            testPropertyWithConfig layoutConfig "Sizing and Padding" <| fun size padding ->
+                let layout =
+                    {
+                        Sizing = size
+                        Direction = LeftToRight
+                        Padding = padding
+                        Gap = 0us;
+                        ChildAlignment = {
+                            X = Left
+                            Y = Top
+                        }
+                        AspectRatio = 0f
+                    }
+                
+                let actual = validateLayout layout
+
+                let expected =
+                    seq {
+                        yield! validatePadding padding
+                        yield! validateSize size
+                    }
+                
+                Expect.sequenceContainsOrder actual expected "Sizing and Padding"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
+        ]
+        testList "Container Config" [
+            testPropertyWithConfig containerArbsConfig "Container" <| fun layout borders cornerRadius floating ->
+                let containerConfig =
+                    {
+                        Id = None;
+                        Layout = layout;
+                        BackgroundColor = None;
+                        Borders = borders;
+                        CornerRadius = cornerRadius;
+                        ClipHorizontal = false;
+                        ClipVertical = false;
+                        Custom = None;
+                        Floating = floating;
+                        OnHover = None;
+                        OnExit = None;
+                        HoverAttributes = [];
+                    }
+                
+                let actual = validateContainer containerConfig
+
+                let expected =
+                    seq {
+                        yield! validateLayout layout
+                        yield! validateBorders borders
+                        yield! validateCornerRadius cornerRadius
+                        yield! validateFloating floating
+                    }
+                    |> List.ofSeq
+                
+                Expect.equal actual expected "Container"
+                if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
         ]
     ]

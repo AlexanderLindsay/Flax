@@ -39,7 +39,7 @@ and RenderCommandType
     | ScissorEnd
 and RectangleData =
     {
-        BackgroundColor: Color
+        BackgroundColor: Color option
         CornerRadius: CornerRadius
     }
 and CustomData =

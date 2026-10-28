@@ -158,80 +158,83 @@ let drawBorders box borderData =
             90f, 180f, 10, color border.BottomBorder.BorderColor )
 
 let DrawRectangle (box: BoundingBox) data =
-    let color = color data.BackgroundColor
+    data.BackgroundColor
+    |> Option.iter (fun bc ->
+        let color = color bc
 
-    let anyRoundedCorners =
-        ( data.CornerRadius.TopLeft
-        + data.CornerRadius.TopRight
-        + data.CornerRadius.BottomLeft
-        + data.CornerRadius.BottomRight
-        ) > 0f
-    
-    match anyRoundedCorners with
-    | true ->
+        let anyRoundedCorners =
+            ( data.CornerRadius.TopLeft
+            + data.CornerRadius.TopRight
+            + data.CornerRadius.BottomLeft
+            + data.CornerRadius.BottomRight
+            ) > 0f
+        
+        match anyRoundedCorners with
+        | true ->
 
-        //topleft corner (side, top, inner) offsets
-        let topLeftS = vec 0f data.CornerRadius.TopLeft
-        let topLeftT = vec data.CornerRadius.TopLeft 0f
-        let topLeftI = vec data.CornerRadius.TopLeft data.CornerRadius.TopLeft
+            //topleft corner (side, top, inner) offsets
+            let topLeftS = vec 0f data.CornerRadius.TopLeft
+            let topLeftT = vec data.CornerRadius.TopLeft 0f
+            let topLeftI = vec data.CornerRadius.TopLeft data.CornerRadius.TopLeft
 
-        //topright corner (side, inner) offsets
-        let topRightI = vec -data.CornerRadius.TopRight data.CornerRadius.TopRight
+            //topright corner (side, inner) offsets
+            let topRightI = vec -data.CornerRadius.TopRight data.CornerRadius.TopRight
 
-        //botleft corner (inner) offsets
-        let botLeftI = vec data.CornerRadius.BottomLeft -data.CornerRadius.BottomLeft
+            //botleft corner (inner) offsets
+            let botLeftI = vec data.CornerRadius.BottomLeft -data.CornerRadius.BottomLeft
 
-        //topright corner (inner) offsets
-        let botRightI = vec -data.CornerRadius.BottomRight -data.CornerRadius.BottomRight
+            //topright corner (inner) offsets
+            let botRightI = vec -data.CornerRadius.BottomRight -data.CornerRadius.BottomRight
 
-        //corners
-        let topLeft = vec box.X box.Y
-        let topRight = vec <| box.X + box.Width <| box.Y
-        let botLeft = vec box.X <| box.Y + box.Height
-        let botRight = vec <| box.X + box.Width <| box.Y + box.Height
+            //corners
+            let topLeft = vec box.X box.Y
+            let topRight = vec <| box.X + box.Width <| box.Y
+            let botLeft = vec box.X <| box.Y + box.Height
+            let botRight = vec <| box.X + box.Width <| box.Y + box.Height
 
-        // draw circles
-        Raylib.DrawCircleV (topLeft + topLeftI, data.CornerRadius.TopLeft, color)
-        Raylib.DrawCircleV (topRight + topRightI, data.CornerRadius.TopRight, color)
-        Raylib.DrawCircleV (botLeft + botLeftI, data.CornerRadius.BottomLeft, color)
-        Raylib.DrawCircleV (botRight + botRightI, data.CornerRadius.BottomRight, color)
+            // draw circles
+            Raylib.DrawCircleV (topLeft + topLeftI, data.CornerRadius.TopLeft, color)
+            Raylib.DrawCircleV (topRight + topRightI, data.CornerRadius.TopRight, color)
+            Raylib.DrawCircleV (botLeft + botLeftI, data.CornerRadius.BottomLeft, color)
+            Raylib.DrawCircleV (botRight + botRightI, data.CornerRadius.BottomRight, color)
 
-        //rect widths and heights
-        let topRecHeight = max data.CornerRadius.TopLeft data.CornerRadius.TopRight
-        let botRecHeight = max data.CornerRadius.BottomLeft data.CornerRadius.BottomRight
-        let leftRecWidth = max data.CornerRadius.TopLeft data.CornerRadius.BottomLeft
-        let rightRecWidth = max data.CornerRadius.TopRight data.CornerRadius.BottomRight
+            //rect widths and heights
+            let topRecHeight = max data.CornerRadius.TopLeft data.CornerRadius.TopRight
+            let botRecHeight = max data.CornerRadius.BottomLeft data.CornerRadius.BottomRight
+            let leftRecWidth = max data.CornerRadius.TopLeft data.CornerRadius.BottomLeft
+            let rightRecWidth = max data.CornerRadius.TopRight data.CornerRadius.BottomRight
 
-        //draw rects
-        let topRec = 
-            rectangle (topLeft + topLeftT) 
-            <| vec (box.Width - data.CornerRadius.TopLeft - data.CornerRadius.TopRight) topRecHeight
-        Raylib.DrawRectangleRec (topRec, color)
+            //draw rects
+            let topRec = 
+                rectangle (topLeft + topLeftT) 
+                <| vec (box.Width - data.CornerRadius.TopLeft - data.CornerRadius.TopRight) topRecHeight
+            Raylib.DrawRectangleRec (topRec, color)
 
-        let botRec = 
-            rectangle (botLeft + vec data.CornerRadius.BottomLeft -botRecHeight) 
-            <| vec (box.Width - data.CornerRadius.BottomLeft - data.CornerRadius.BottomRight) botRecHeight
-        Raylib.DrawRectangleRec (botRec, color)
+            let botRec = 
+                rectangle (botLeft + vec data.CornerRadius.BottomLeft -botRecHeight) 
+                <| vec (box.Width - data.CornerRadius.BottomLeft - data.CornerRadius.BottomRight) botRecHeight
+            Raylib.DrawRectangleRec (botRec, color)
 
-        let leftRec = 
-            rectangle (topLeft + topLeftS) 
-            <| vec leftRecWidth (box.Height - data.CornerRadius.TopLeft - data.CornerRadius.BottomLeft)
-        Raylib.DrawRectangleRec (leftRec, color)
+            let leftRec = 
+                rectangle (topLeft + topLeftS) 
+                <| vec leftRecWidth (box.Height - data.CornerRadius.TopLeft - data.CornerRadius.BottomLeft)
+            Raylib.DrawRectangleRec (leftRec, color)
 
-        let rightRec = 
-            rectangle (topRight + vec -rightRecWidth data.CornerRadius.TopRight) 
-            <| vec rightRecWidth (box.Height - data.CornerRadius.TopRight - data.CornerRadius.BottomRight)
-        Raylib.DrawRectangleRec (rightRec, color)
+            let rightRec = 
+                rectangle (topRight + vec -rightRecWidth data.CornerRadius.TopRight) 
+                <| vec rightRecWidth (box.Height - data.CornerRadius.TopRight - data.CornerRadius.BottomRight)
+            Raylib.DrawRectangleRec (rightRec, color)
 
-        let innerRec = 
-            rectangle (topLeft + topLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) (box.Height - topRecHeight - botRecHeight)
-        Raylib.DrawRectangleRec (innerRec, color)
+            let innerRec = 
+                rectangle (topLeft + topLeftI) <| vec (box.Width - leftRecWidth - rightRecWidth) (box.Height - topRecHeight - botRecHeight)
+            Raylib.DrawRectangleRec (innerRec, color)
 
-    | false ->
-        let position = vec box.X box.Y
-        let size = vec box.Width box.Height
-        let rectangle = rectangle position size
-        Raylib.DrawRectangleRec (rectangle, color) 
+        | false ->
+            let position = vec box.X box.Y
+            let size = vec box.Width box.Height
+            let rectangle = rectangle position size
+            Raylib.DrawRectangleRec (rectangle, color)
+    )
 
 let renderFlax storedFonts storedImages renderCommand =
     let box = renderCommand.BoundingBox

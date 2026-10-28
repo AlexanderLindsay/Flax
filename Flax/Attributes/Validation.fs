@@ -4,7 +4,7 @@ open Models
 open Flax.Models
 open Flax.Attributes.Configs
 
-let zeroOrGreater = sprintf "%s must be => 0"
+let zeroOrGreater = sprintf "%s must be >= 0"
 let lessThanEqualMax = sprintf "%s must be <= %d"
 let minLessThanMax = sprintf "%s Minimum (%f) must be <= Maximum (%f)"
 let percentLowerLimit = sprintf "%s must be >= 0"
@@ -25,7 +25,7 @@ let validateColor label (color: Color) =
         }
     )
 
-let validateSize axis sizing =
+let validateSizeAxis axis sizing =
     seq {
         match sizing with
         | Fit (min, max) ->
@@ -41,6 +41,12 @@ let validateSize axis sizing =
         | Percent p ->
             if p < 0f then yield ErrorMessage <| percentLowerLimit (axis + " Percent")
             if p > 1f then yield WarningMessage <| percentUpperLimit (axis + " Percent")
+    }
+
+let validateSize (size: Sizing) =
+    seq {
+        yield! validateSizeAxis "Width" size.Width
+        yield! validateSizeAxis "Height" size.Height
     }
 
 let validateBorders borders =
@@ -87,16 +93,25 @@ let validateFloating floating =
     )
     |> Option.defaultValue Seq.empty
 
+let validatePadding padding =
+    seq {
+        if padding.Left < 0us then yield WarningMessage <| zeroOrGreater "Left Padding"
+        if padding.Top < 0us then yield WarningMessage <| zeroOrGreater "Top Padding"
+        if padding.Right < 0us then yield WarningMessage <| zeroOrGreater "Right Padding"
+        if padding.Bottom < 0us then yield WarningMessage <| zeroOrGreater "Bottom Padding"
+    }
+
+let validateLayout layout =
+    seq {
+        if layout.AspectRatio < 0f then yield ErrorMessage <| zeroOrGreater "Aspect Ratio"
+        if layout.Gap < 0us then yield ErrorMessage <| zeroOrGreater "Gap"
+        yield! validatePadding layout.Padding
+        yield! validateSize layout.Sizing
+    }
+
 let validateContainer config =
     seq {
-        if config.Layout.AspectRatio < 0f then yield ErrorMessage <| zeroOrGreater "Aspect Ratio"
-        if config.Layout.Gap < 0us then yield ErrorMessage <| zeroOrGreater "Gap"
-        if config.Layout.Padding.Left < 0us then yield WarningMessage <| zeroOrGreater "Left Padding"
-        if config.Layout.Padding.Top < 0us then yield WarningMessage <| zeroOrGreater "Top Padding"
-        if config.Layout.Padding.Right < 0us then yield WarningMessage <| zeroOrGreater "Right Padding"
-        if config.Layout.Padding.Right < 0us then yield WarningMessage <| zeroOrGreater "Right Padding"
-        yield! validateSize "Width" config.Layout.Sizing.Width
-        yield! validateSize "Height" config.Layout.Sizing.Height
+        yield! validateLayout config.Layout
         yield! validateBorders config.Borders
         yield! validateCornerRadius config.CornerRadius
         yield! validateFloating config.Floating
