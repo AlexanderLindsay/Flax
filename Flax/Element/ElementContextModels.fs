@@ -3,9 +3,10 @@ module Flax.ElementContextModels
 open Element
 open FontMeasurement
 open ElementTreeModule
-open Flax.Models
-open Flax.Attributes.Models
-open Flax.Attributes.Configs
+open Models
+open ColorModule
+open Attributes.Models
+open Attributes.Configs
 open System.Numerics
 
 type ElementDebugState =

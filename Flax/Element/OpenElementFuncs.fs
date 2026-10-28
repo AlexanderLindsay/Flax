@@ -4,9 +4,9 @@ open Element
 open FontMeasurement
 open ElementTreeModule
 open Helpers
-open Flax.Attributes.Models
-open Flax.Attributes.Configs
-open Flax.Attributes.Validation
+open Attributes.Models
+open Attributes.Configs
+open Attributes.Validation
 open ElementContextModels
 
 let clampSize axis size =

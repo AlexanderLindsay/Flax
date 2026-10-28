@@ -4,9 +4,9 @@ open Element
 open ElementTreeModule
 open ColorModule
 open ElementContextModels
-open Flax.Attributes.Models
-open Flax.Attributes.Configs
-open Flax.Attributes.Setup
+open Attributes.Models
+open Attributes.Configs
+open Attributes.Setup
 open OpenElementFuncs
 
 let DEBUG_WIDTH = 400f

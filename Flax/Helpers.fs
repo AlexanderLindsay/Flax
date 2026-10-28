@@ -1,6 +1,6 @@
 module Flax.Helpers
 
-open Flax.Models
+open Models
 open System.Numerics
 
 let floatMax = System.Single.MaxValue

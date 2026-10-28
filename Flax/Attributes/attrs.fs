@@ -1,7 +1,7 @@
 module Flax.Attributes.Setup
 
-open Flax.Attributes.Models
-open Flax.Attributes.Builders
+open Models
+open Builders
 
 module attrs =
     let id str =

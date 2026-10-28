@@ -2,7 +2,7 @@ module Flax.ElementBuilder
 
 open Attributes.Configs
 open ElementContext
-open Flax.Attributes.Funcs
+open Attributes.Funcs
 
 type Node = delegate of ElementContext -> unit
 

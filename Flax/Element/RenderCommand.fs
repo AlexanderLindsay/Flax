@@ -1,11 +1,11 @@
 module Flax.RenderCommands
 
-open Flax.Models
-open Flax.Element
-open Flax.ElementContextModels
+open Models
+open Element
+open ElementContextModels
 open ElementTreeModule
-open Flax.Attributes.Models
-open Flax.Attributes.Configs
+open Attributes.Models
+open Attributes.Configs
 
 let calculateExtraSpace container element tree =
     let useWidth =

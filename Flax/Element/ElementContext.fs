@@ -5,8 +5,8 @@ open FontMeasurement
 open ElementTreeModule
 open RenderCommands
 open Helpers
-open Flax.Attributes.Models
-open Flax.Attributes.Configs
+open Attributes.Models
+open Attributes.Configs
 open DebugModule
 open ElementContextModels
 open OpenElementFuncs

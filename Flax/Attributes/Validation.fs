@@ -1,8 +1,8 @@
 module Flax.Attributes.Validation
 
 open Models
-open Flax.Models
-open Flax.Attributes.Configs
+open Configs
+open Flax.ColorModule
 
 let zeroOrGreater = sprintf "%s must be >= 0"
 let lessThanEqualMax = sprintf "%s must be <= %d"

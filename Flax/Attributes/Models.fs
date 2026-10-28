@@ -4,6 +4,7 @@ open Flax.Models
 open Flax.FontMeasurement
 open System.Numerics
 open Flax.Helpers
+open Flax.ColorModule
 
 type Padding =
     {
