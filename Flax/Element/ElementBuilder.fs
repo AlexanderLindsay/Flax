@@ -38,17 +38,25 @@ type ElementBuilder (elementConfig: ContainerElementConfig) =
 
     member inline this.Delay([<InlineIfLambda>] n: unit -> Node) = n()
 
-///anonymous flax container
+/// Creates an anonymous flax container, same as flax but without requiring a name.
+/// example:
+/// flaxA [attrs.backgroundColor Colors.White] { flaxA [] {} }
 let flaxA attrs = 
     attrs
     |> buildContainerConfig
     |> ElementBuilder
 
+/// Creates basic flax element with a name, a list of attributes, and any child elements.
+/// example:
+/// flax "rectangle" [attrs.backgroundColor Colors.White] { flax "child" [] {} }
 let flax name attrs =
     Attributes.Setup.attrs.id name :: attrs
     |> buildContainerConfig
     |> ElementBuilder
 
+/// Creates a flax text element for the given text.
+/// example:
+/// flaxText [txt.fontId "default"] "hello world"
 let flaxText attrs text =
     let config = 
         attrs
@@ -57,6 +65,9 @@ let flaxText attrs text =
         ec.TextElement config text
     )
 
+/// Creates a flax image element for the given image id.
+/// example:
+/// flaxImage [ img.imageSize 50f 50f ] "imageIdString"
 let flaxImage attrs image =
     let config =
         attrs
@@ -65,6 +76,9 @@ let flaxImage attrs image =
         ec.ImageElement config
     )
 
+/// Setup a scrollbar for the given element.
+/// example:
+/// flaxScrollbar scrollingElementId (fun offset -> flax "scrollbar" [] {})
 let flaxScrollbar elementId (buildScrollbar: ElementContextModels.ElementScrollOffset option -> Node) =
     Node (fun ec ->
         let scrollbarData =

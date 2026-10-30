@@ -1,4 +1,4 @@
-﻿module Flax.Raylib
+﻿module Flax.Renderers.Raylib
 
 open System.Numerics
 open Raylib_cs

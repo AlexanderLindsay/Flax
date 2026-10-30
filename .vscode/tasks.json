@@ -24,8 +24,8 @@
                 "isDefault": true
             },
             "label": "Build-Raylib",
-            "detail": "Build the Flax.Raylib.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Flax.Raylib/Flax.Raylib.fsproj"
+            "detail": "Build the Flax.Renderers.Raylib.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj"
         },
         {
             "type": "shell",
@@ -37,8 +37,8 @@
                 "isDefault": true
             },
             "label": "Build-Raylib-Test",
-            "detail": "Build the Flax.Raylib.Test.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Flax.Raylib.Test/Flax.Raylib.Test.fsproj"
+            "detail": "Build the Flax.Renderers.Raylib.Test.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Raylib.Test/Flax.Renderers.Raylib.Test.fsproj"
         },
         {
             "type": "shell",

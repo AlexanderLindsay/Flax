@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Flax.Raylib.fs" />
+    <Compile Include="Flax.Renderers.Raylib.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Flax\Flax.fsproj" />
+    <ProjectReference Include="..\..\Flax\Flax.fsproj" />
   </ItemGroup>
 
 </Project>

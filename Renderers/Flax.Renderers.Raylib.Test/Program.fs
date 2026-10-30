@@ -1,7 +1,7 @@
-﻿module Flax.Raylib.Test
+﻿module Flax.Renderers.Raylib.Test
 
 open Raylib_cs
-open Flax.Raylib
+open Flax.Renderers.Raylib
 open Flax.Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Setup

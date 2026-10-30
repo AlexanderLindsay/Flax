@@ -5,8 +5,8 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "Build-Raylib-Test",
-            "program": "${workspaceFolder}/Flax.Raylib.Test/bin/Debug/net10.0/Flax.Raylib.Test.dll",
-            "cwd":"${workspaceFolder}/Flax.Raylib.Test/bin/Debug/net10.0/",
+            "program": "${workspaceFolder}/Renderers/Flax.Renderers.Raylib.Test/bin/Debug/net10.0/Flax.Renderers.Raylib.Test.dll",
+            "cwd":"${workspaceFolder}/Renderers/Flax.Renderers.Raylib.Test/bin/Debug/net10.0/",
             "stopAtEntry": false,
             "console": "internalConsole"
         },

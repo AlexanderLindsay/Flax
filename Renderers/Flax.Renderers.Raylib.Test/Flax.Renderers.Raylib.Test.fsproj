@@ -10,8 +10,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Flax\Flax.fsproj" />
-    <ProjectReference Include="..\Flax.Raylib\Flax.Raylib.fsproj" />
+    <ProjectReference Include="..\..\Flax\Flax.fsproj" />
+    <ProjectReference Include="..\Flax.Renderers.Raylib\Flax.Renderers.Raylib.fsproj" />
   </ItemGroup>
 
   <ItemGroup>
