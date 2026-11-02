@@ -84,8 +84,8 @@ type ElementContextState = {
     PreviousPointerState: PointerState;
     PreviousLayout: RenderCommand list;
     DebugState: DebugModel;
-    Width: float32;
-    Height: float32;
+    Width: int;
+    Height: int;
     ScrollOffsets: Map<ElementId, ElementScrollOffset>;
     Messages: ElementMessage list;
 }
@@ -102,6 +102,7 @@ type ElementContextMessage
     | GetElements of (float32*float32)*AsyncReplyChannel<RenderCommand list>
     | InitRoot of bool
     | DebugUpdate of DebugMessage
+    | SetDimensions of Width:int*Height:int
 and DebugMessage
     = SelectElement of ElementId
     | Deselect

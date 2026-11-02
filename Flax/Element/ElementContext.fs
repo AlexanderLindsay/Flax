@@ -804,7 +804,7 @@ type ElementContext (measureFont, pointerState, width, height) =
         match msg with
         | InitRoot showDebug ->
             let width = if showDebug then state.Width - DEBUG_WIDTH else state.Width
-            let root = createRoot width state.Height
+            let root = createRoot (float32 width) (float32 state.Height)
             { state with
                 Tree = createTree root
                 OpenElements = [root];
@@ -815,6 +815,8 @@ type ElementContext (measureFont, pointerState, width, height) =
             openContainerElement elementConfig state
         | CloseElement ->
             closeOpenElement state
+        | SetDimensions (width,height) ->
+            { state with Width = width; Height = height }
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
         | UpdateMouseScroll sd ->
@@ -853,7 +855,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             let (finalState, debugSidebar, selectedBorder) = createDebugSidebar inbox finalize finalizedState layout
             let debugLayoutCommands = 
                 debugSidebar
-                |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y) finalState.ScrollOffsets)
+                |> Option.map (buildRenderCommands (x + float32 (finalState.Width - DEBUG_WIDTH),y) finalState.ScrollOffsets)
                 |> Option.defaultValue []
 
             debugSidebar
@@ -868,13 +870,13 @@ type ElementContext (measureFont, pointerState, width, height) =
             let clipStart = {
                 Id = { Name = Some "root_clip_start"; SequenceNumber = 0 };
                 RenderType = ScissorStart;
-                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
             }
 
             let clipEnd = {
                 Id = { Name = Some "root_clip_end"; SequenceNumber = 0 };
                 RenderType = ScissorEnd;
-                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
             }
 
             let wrappedWithClip = [clipStart] @ layoutWithDebug @ [clipEnd]
@@ -915,6 +917,9 @@ type ElementContext (measureFont, pointerState, width, height) =
     
     member _.CloseElement () =
         agent.Post CloseElement
+    
+    member _.SetDimensions width height =
+        agent.Post <| SetDimensions (width, height)
     
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState

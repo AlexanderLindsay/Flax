@@ -9,8 +9,8 @@ open Attributes.Configs
 open Attributes.Setup
 open OpenElementFuncs
 
-let DEBUG_WIDTH = 400f
-let DEBUG_PROPERTIES_HEIGHT = 300f
+let DEBUG_WIDTH = 400
+let DEBUG_PROPERTIES_HEIGHT = 300
 
 module DebugColors = 
     let backgroundColor = Colors.Custom 68 17 81 255
@@ -257,7 +257,7 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
         [
             attrs.size { 
                 Width fillSpace; 
-                Height (fixedSize (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
+                Height (fixedSize <| float32 (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
             } 
             attrs.clipVertical
             attrs.direction TopToBottom
@@ -480,7 +480,7 @@ let addDebugDetailSection inbox renderCommandsMap tree state =
             attrs.id "debug details"
             attrs.size { 
                 Width fillSpace
-                Height (fixedSize DEBUG_PROPERTIES_HEIGHT)
+                Height (fixedSize <| float32 DEBUG_PROPERTIES_HEIGHT)
             }
             attrs.clipVertical
             attrs.backgroundColor DebugColors.backgroundColor
@@ -704,8 +704,8 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
         let sidebarConfig = 
             [
                 attrs.size {
-                    Width (fixedSize DEBUG_WIDTH)
-                    Height (fixedSize state.Height)
+                    Width (fixedSize <| float32 DEBUG_WIDTH)
+                    Height (fixedSize <| float32 state.Height)
                 }
                 attrs.direction TopToBottom
                 attrs.backgroundColor DebugColors.backgroundColor

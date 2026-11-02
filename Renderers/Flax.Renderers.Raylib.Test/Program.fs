@@ -245,6 +245,9 @@ let runRayLib () =
     let height = 600
     Raylib.InitWindow (width, height, "Hello World")
 
+    Raylib.SetWindowState ConfigFlags.ResizableWindow
+    |> ignore
+
     let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
     let storedFonts = 
         buildFontStore defaultFont
@@ -264,7 +267,7 @@ let runRayLib () =
         let font = getFont fontId storedFonts
         let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
         fontDim dim.X dim.Y
-    ), currentPointerState, float32 width, float32 height)
+    ), currentPointerState, width, height)
 
     let mutable state = 
         { 
@@ -288,6 +291,10 @@ let runRayLib () =
         | true ->
             showDebug <- not showDebug
     
+        let screenWidth = Raylib.GetScreenWidth()
+        let screenHeight = Raylib.GetScreenHeight()
+        ec.SetDimensions screenWidth screenHeight
+
         currentPointerState <- buildPointerState (Some currentPointerState)
 
         ec.SetPointerState currentPointerState
