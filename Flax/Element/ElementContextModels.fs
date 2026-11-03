@@ -88,6 +88,7 @@ type ElementContextState = {
     Height: int;
     ScrollOffsets: Map<ElementId, ElementScrollOffset>;
     Messages: ElementMessage list;
+    Options: FlaxOptions;
 }
 
 type ElementContextMessage

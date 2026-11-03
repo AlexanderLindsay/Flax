@@ -1,17 +1,18 @@
 # Flax
 
-An F# layout library based heavily on [Clay](https://www.nicbarker.com/clay). Built because I found myself working on a project in Monogame and lamenting the lack of HTML and CSS. Flax allows for a responsive layout that mimics how the browser does it, without requiring a browser.
+An F# layout library based heavily on [Clay](https://www.nicbarker.com/clay). Built because I found myself working on a project in Monogame and lamenting the lack of HTML and CSS. Flax allows for a responsive layout that mimics how the browser does it, without requiring a browser. The elements are created using a (computation expression)[https://learn.microsoft.com/en-us/dotnet/fsharp/language-reference/computation-expressions] to support a syntax that mimcs html.
 
 ## How to Use
 
 Here is a renderer agnostic example on how to use Flax. For some renderer specific examples look in the Renderers folder and the test projects in there.
 
 ```fsharp
+open Flax.Models
+open Flax.ColorModule
 open Flax.Renderers.Raylib
 open Flax.Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Setup
-open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContext
 open Flax.FontMeasurement
@@ -66,14 +67,15 @@ let setupElementContext width height =
     //buildPointerState gets the mouse information from the renderer
     let initialPointerState = buildPointerState None
 
-    let ec = ElementContext ((fun fontId s -> 
+    let measureFont = (fun fontId s -> 
         //get font using font Id, this is not included in Flax
         let font = getFont fontId
         //measuring the text will be renderer specific
         let dim = renderer.MeasureText font
         //convert the renderer dims to Flax dims
         fontDim dim.X dim.Y
-    ), initialPointerState, float32 width, float32 height)
+    )
+    let ec = elementContext width height measureFont initialPointerState
 
     ec
 
@@ -90,6 +92,9 @@ let main args =
     let width = 1000f
     let height = 800f
 
+    //can activate a debug sidebar that shows a list of the elements
+    let showDebugSidebar = false
+
     let ec = setupElementContext width height
     //the loop will be renderer specific
     while rendererLoop() do
@@ -105,7 +110,7 @@ let main args =
 
         //get the render the commands with the update elementContext
         buildFlax ()
-        |> getRenderCommands ec (0f, 0f) false
+        |> getRenderCommands ec (0f, 0f) showDebugSidebar
         |> renderFlax // renderFlax will need to be setup for any particular renderer
     0
 ```
@@ -123,3 +128,9 @@ The steps are
     4. Create Elements
     5. Build Elements
     6. Render the Elements
+
+## Debug Tools
+
+Flax includes built-in debugging sidebar to allow for checking the elements in the UI. It can be enabled when building the elements. The debug sidebar allows for each elements data to be inspected and also includes a list of any warnings or errors for the elements.
+
+![Raylib Debug Example](./Screenshot_Raylib_Debug.png)

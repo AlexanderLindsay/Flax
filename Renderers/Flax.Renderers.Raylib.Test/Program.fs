@@ -1,11 +1,12 @@
 ﻿module Flax.Renderers.Raylib.Test
 
 open Raylib_cs
+open Flax.ColorModule
+open Flax.Models
 open Flax.Renderers.Raylib
 open Flax.Helpers
 open Flax.Attributes.Models
 open Flax.Attributes.Setup
-open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContext
 open Flax.FontMeasurement
@@ -263,11 +264,12 @@ let runRayLib () =
 
     let mutable currentPointerState = buildPointerState None
 
-    let ec = ElementContext ((fun fontId s -> 
+    let measureFont = (fun (fontId: FontId) (s: string) ->
         let font = getFont fontId storedFonts
         let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
         fontDim dim.X dim.Y
-    ), currentPointerState, width, height)
+    )
+    let ec = elementContext width height measureFont currentPointerState
 
     let mutable state = 
         { 

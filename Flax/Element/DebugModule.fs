@@ -9,24 +9,6 @@ open Attributes.Configs
 open Attributes.Setup
 open OpenElementFuncs
 
-let DEBUG_WIDTH = 400
-let DEBUG_PROPERTIES_HEIGHT = 300
-
-module DebugColors = 
-    let backgroundColor = Colors.Custom 68 17 81 255
-    let hoverColor = Colors.Custom 125 125 125 255
-    let evenRowColor = Colors.Custom 20 20 20 255
-    let oddRowColor = Colors.Custom 75 75 75 255
-    let borderColor = Colors.Custom 200 200 200 255
-    let textColor = Colors.Custom 200 200 200 255
-    let subtitleColor = Colors.Custom 150 150 150 255
-    let selectedDebugInnerColor = Colors.Custom 200 25 25 255
-    let selectedDebugOuterColor = Colors.Custom 200 200 200 255
-    let rectangeTypeColor = Colors.Custom 240 140 40 255 
-    let borderTypeColor = Colors.Custom 40 140 240 255 
-    let textTypeColor = Colors.Custom 240 40 240 255 
-    let imageTypeColor = Colors.Custom 80 245 40 255 
-
 let initDebugState = 
     {
         ShowDebug = false;
@@ -65,6 +47,7 @@ let updateDebugModel msg state =
 //**************************
 
 let renderDebugLabelBox color text state =
+    let debugColors = state.Options.DebugColors
     let boxConfig =
         [
             attrs.backgroundColor color
@@ -76,7 +59,7 @@ let renderDebugLabelBox color text state =
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
 
@@ -86,10 +69,11 @@ let renderDebugLabelBox color text state =
     |> closeOpenElement
 
 let renderDebugExpandCollapseButton post elementId hasChildren debugElementStates state =
+    let debugColors = state.Options.DebugColors
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
 
@@ -106,11 +90,11 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
     let expandCollapseButtonConfig =
         expandCollapseButtonConfigBase @ [
             attrs.border {
-                All (1us, DebugColors.borderColor)
+                All (1us, debugColors.BorderColor)
             }
             attrs.onHover toggleExpand
             attrs.hover [
-                attrs.backgroundColor DebugColors.hoverColor
+                attrs.backgroundColor debugColors.HoverColor
             ]
         ]
         |> Attributes.Funcs.buildContainerConfig
@@ -118,7 +102,7 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
     let squareConfig =
         [
             attrs.size { Width (fixedSize 5f); Height (fixedSize 5f)}
-            attrs.backgroundColor DebugColors.borderColor
+            attrs.backgroundColor debugColors.BorderColor
         ]
         |> Attributes.Funcs.buildContainerConfig
     
@@ -146,11 +130,12 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
         |> closeOpenElement
 
 let addTextDetail rowLeftPadding rowColor element state =
-    
+    let debugColors = state.Options.DebugColors
+
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
 
@@ -172,12 +157,14 @@ let addTextDetail rowLeftPadding rowColor element state =
     | _ -> state
 
 let addTypeLabels renderCommands state =
+    let debugColors = state.Options.DebugColors
+
     renderCommands
     |> List.fold (fun st renderCommand ->
         match renderCommand.RenderType with
         | Rectangle rectData ->
             st
-            |> renderDebugLabelBox DebugColors.rectangeTypeColor "Rectangle"
+            |> renderDebugLabelBox debugColors.RectangleTypeColor "Rectangle"
         | Border borderData ->
             let hasBorders =
                 borderData.Borders.BottomBorder.BorderWidth > 0us
@@ -186,22 +173,24 @@ let addTypeLabels renderCommands state =
                 || borderData.Borders.RightBorder.BorderWidth > 0us
             if hasBorders then
                 st
-                |> renderDebugLabelBox DebugColors.borderTypeColor "Border"
+                |> renderDebugLabelBox debugColors.BorderTypeColor "Border"
             else
                 st
         | Text _ ->
             st
-            |> renderDebugLabelBox DebugColors.textTypeColor "Text"
+            |> renderDebugLabelBox debugColors.TextTypeColor "Text"
         | Image _ ->
             st
-            |> renderDebugLabelBox DebugColors.imageTypeColor "Image"
+            |> renderDebugLabelBox debugColors.ImageTypeColor "Image"
         | _ ->
             st
     ) state
 
 let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state debugElementStates index depth hasChildren renderCommands (element: Element) =
+    let debugColors = state.Options.DebugColors
+
     let rowLeftPadding = 5us + (uint16 depth * 15us)
-    let rowColor = if index % 2 = 0 then DebugColors.evenRowColor else DebugColors.oddRowColor
+    let rowColor = if index % 2 = 0 then debugColors.EvenRowColor else debugColors.OddRowColor
     let rowConfig = 
         [
             attrs.gap 10us
@@ -217,7 +206,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
 
@@ -232,7 +221,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
             attrs.gap 15us
             attrs.onHover setSelected
             attrs.hover [
-                attrs.backgroundColor DebugColors.hoverColor
+                attrs.backgroundColor debugColors.HoverColor
             ]
         ]
         |> Attributes.Funcs.buildContainerConfig
@@ -257,7 +246,7 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
         [
             attrs.size { 
                 Width fillSpace; 
-                Height (fixedSize <| float32 (debugState.Height - DEBUG_PROPERTIES_HEIGHT))
+                Height (fixedSize <| float32 (debugState.Height - debugState.Options.DebugPropertiesHeight))
             } 
             attrs.clipVertical
             attrs.direction TopToBottom
@@ -301,11 +290,13 @@ let createDebugElements inbox sourceTree (renderCommandsMap: Map<ElementId, Rend
     |> closeOpenElement
 
 let addDebugTitleRow title subtitle state =
+    let debugColors = state.Options.DebugColors
+
     let containerConfig =
         [
             attrs.size { Width fillSpace }
             attrs.pad { All 5us }
-            attrs.border { Bottom (1us, DebugColors.borderColor) }
+            attrs.border { Bottom (1us, debugColors.BorderColor) }
         ]
         |> Attributes.Funcs.buildContainerConfig 
 
@@ -319,14 +310,14 @@ let addDebugTitleRow title subtitle state =
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
 
     let subtitleConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.subtitleColor
+            txt.fontColor debugColors.SubtitleColor
         ]
         |> Attributes.Funcs.buildTextConfig
     
@@ -345,6 +336,8 @@ let addDebugTitleRow title subtitle state =
     |> closeOpenElement
 
 let addDebugDetailRow title value state =
+    let debugColors = state.Options.DebugColors
+
     match value with
     | None -> state
     | Some v ->
@@ -370,7 +363,7 @@ let addDebugDetailRow title value state =
         let textConfig =
             [
                 txt.fontId "default"
-                txt.fontColor DebugColors.textColor
+                txt.fontColor debugColors.TextColor
             ]
             |> Attributes.Funcs.buildTextConfig
         
@@ -416,6 +409,8 @@ let addRenderCommandDetails renderCommands elementContextState =
     ) elementContextState
 
 let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state = 
+    let debugColors = state.Options.DebugColors
+
     let selectMessage id = (fun (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectMessage id) else ()
     )
@@ -428,7 +423,7 @@ let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state 
             attrs.gap 5us
             attrs.onHover select
             attrs.hover [
-                attrs.backgroundColor DebugColors.hoverColor
+                attrs.backgroundColor debugColors.HoverColor
             ]
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -447,7 +442,7 @@ let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state 
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
     
@@ -475,17 +470,19 @@ let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state 
     ) state
 
 let addDebugDetailSection inbox renderCommandsMap tree state =
+    let debugColors = state.Options.DebugColors
+
     let sectionConfig =
         [
             attrs.id "debug details"
             attrs.size { 
                 Width fillSpace
-                Height (fixedSize <| float32 DEBUG_PROPERTIES_HEIGHT)
+                Height (fixedSize <| float32 state.Options.DebugPropertiesHeight)
             }
             attrs.clipVertical
-            attrs.backgroundColor DebugColors.backgroundColor
+            attrs.backgroundColor debugColors.BackgroundColor
             attrs.direction TopToBottom
-            attrs.border { Top (1us, DebugColors.borderColor) }
+            attrs.border { Top (1us, debugColors.BorderColor) }
             attrs.pad { Bottom 20us }
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -579,6 +576,8 @@ let addDebugDetailSection inbox renderCommandsMap tree state =
             |> closeOpenElement
 
 let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messagesCount state =
+    let debugColors = state.Options.DebugColors
+
     let showMessages = (fun (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate ShowMessages) else ()
     )
@@ -589,9 +588,9 @@ let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messages
             attrs.pad { All 5us }
             attrs.gap 5us
             attrs.onHover showMessages
-            attrs.border { Bottom (1us, DebugColors.borderColor) }
+            attrs.border { Bottom (1us, debugColors.BorderColor) }
             attrs.hover [
-                attrs.backgroundColor DebugColors.hoverColor
+                attrs.backgroundColor debugColors.HoverColor
             ]
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -599,7 +598,7 @@ let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messages
     let textConfig =
         [
             txt.fontId "default"
-            txt.fontColor DebugColors.textColor
+            txt.fontColor debugColors.TextColor
         ]
         |> Attributes.Funcs.buildTextConfig
     
@@ -615,6 +614,8 @@ let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messages
     |> closeOpenElement
 
 let createDebugSidebar inbox finalize (state: ElementContextState) (renderCommands: RenderCommand list) =
+    let debugColors = state.Options.DebugColors
+
     match state.DebugState.ShowDebug with
     | true ->
         let renderCommandsMap =
@@ -648,11 +649,11 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
             )
             |> Option.map (fun rc ->
                 let debugBorderInner = {
-                    BorderColor = DebugColors.selectedDebugInnerColor
+                    BorderColor = debugColors.SelectedDebugInnerColor
                     BorderWidth = 1us
                 }
                 let debugBorderOuter = {
-                    BorderColor = DebugColors.selectedDebugOuterColor
+                    BorderColor = debugColors.SelectedDebugOuterColor
                     BorderWidth = 3us
                 }
 
@@ -704,11 +705,11 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
         let sidebarConfig = 
             [
                 attrs.size {
-                    Width (fixedSize <| float32 DEBUG_WIDTH)
+                    Width (fixedSize <| float32 state.Options.DebugWidth)
                     Height (fixedSize <| float32 state.Height)
                 }
                 attrs.direction TopToBottom
-                attrs.backgroundColor DebugColors.backgroundColor
+                attrs.backgroundColor debugColors.BackgroundColor
             ]
             |> Attributes.Funcs.buildContainerConfig 
 
