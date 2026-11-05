@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Flax\Flax.fsproj" />
     <ProjectReference Include="..\Flax.Renderers.Raylib\Flax.Renderers.Raylib.fsproj" />
+    <ProjectReference Include="..\Flax.Renderers.Test.Base\Flax.Renderers.Test.Base.fsproj" />
   </ItemGroup>
 
   <ItemGroup>

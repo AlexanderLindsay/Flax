@@ -1,0 +1,332 @@
+﻿namespace Flax.Renderers.Brutal
+
+open Brutal.GlfwApi
+open Brutal.OpenGlApi
+open Brutal.Numerics
+
+module Renderer =
+    open System
+    open Brutal
+    
+    //define position of vertex shader attributes
+    let VTX_ATTR_QUAD_POS = 0u
+    let VTX_ATTR_QUAD_RECT = 1u
+    let VTX_ATTR_QUAD_COLOR = 2u
+    let VTX_ATTR_QUAD_UV = 3u
+    let VTX_ATTR_QUAD_RAD = 4u
+    let VTX_ATTR_QUAD_BORDER = 5u
+    let VTX_ATTR_QUAD_TEX = 6u
+
+    //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L115
+    let vertexShader =
+        OpenGl
+            .CreateShader(GlShaderType.Vertex)
+            .SetSource(
+                """
+                    #version 410 core
+                    precision mediump float;
+                    layout(location = 0) in vec2 aPos;    // unit quad (0..1)
+                    layout(location = 1) in vec4 aRect;   // x,y,w,h (pixels)
+                    layout(location = 2) in vec4 aColor;  // rgba
+                    layout(location = 3) in vec4 aUV;     // u0,v0,u1,v1
+                    layout(location = 4) in vec4 aCornerRadii;
+                    layout(location = 5) in vec4 aBorderWidths;
+                    layout(location = 6) in float aTexSlot;
+                    uniform vec2 uScreen; // screen size in pizels
+                    out vec2 vPos;
+                    out vec4 vRect;
+                    out vec4 vColor;
+                    out vec2 vUV;
+                    out vec4 vCornerRadii;
+                    out vec4 vBorderWidths;
+                    out float vTexSlot;
+                    void main() {
+                        vec2 pos = vec2(aPos.x * aRect.z + aRect.x, aPos.y * aRect.w + aRect.y);
+                        vec2 ndc = pos / uScreen * 2.0 - 1.0; // ndc.y increases up; pos y increases down (we will invert)
+                        ndc.y = -ndc.y;
+                        gl_Position = vec4(ndc, 0.0, 1.0);
+                        vPos = aPos;
+                        vRect = aRect;
+                        vColor = aColor;
+                        vUV = mix(aUV.xy, aUV.zw, aPos);
+                        vCornerRadii = aCornerRadii;
+                        vBorderWidths = aBorderWidths;
+                        vTexSlot = aTexSlot;
+                    }
+                """
+            )
+            .Compile();
+    
+    //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L148
+    let fragmentShader =
+        OpenGl
+            .CreateShader(GlShaderType.Fragment)
+            .SetSource(
+                """
+                    #version 410 core
+                    precision mediump float;
+                    in vec2 vPos;
+                    in vec4 vRect;
+                    in vec4 vColor;
+                    in vec2 vUV;
+                    in vec4 vCornerRadii;
+                    in vec4 vBorderWidths;
+                    in float vTexSlot;
+                    uniform sampler2D uTex0;
+                    uniform sampler2D uTex1;
+                    uniform sampler2D uTex2;
+                    uniform sampler2D uTex3;
+                    out vec4 frag;
+                    void main() {
+                        // Pixel coordinates in pixel space
+                        vec2 pix = vRect.xy + vPos * vRect.zw;
+                        float x0 = vRect.x;
+                        float y0 = vRect.y;
+                        float w  = vRect.z;
+                        float h  = vRect.w;
+                        // Local position inside the rectangle (0..w, 0..h)
+                        vec2 local = pix - vec2(x0, y0);
+                        // Original corner radii
+                        float tl = vCornerRadii.x;
+                        float tr = vCornerRadii.y;
+                        float bl = vCornerRadii.z;
+                        float br = vCornerRadii.w;
+                        // Border thicknesses
+                        float L = vBorderWidths.x;
+                        float R = vBorderWidths.y;
+                        float T = vBorderWidths.z;
+                        float B = vBorderWidths.w;
+                        bool BORDERS_ARE_INSET = true; // hardcoded as true
+                        bool hasBorder = (L > 0.0 || R > 0.0 || T > 0.0 || B > 0.0);
+                        float outerAlpha = 1.0;
+                        // If it is not a border fragment but a rect or image, then it only has outer borders which are provided
+                        // Otherwise the outer border is increased, but the provided border is the inner border
+                        // Better to not increase the rounding radius when it is smaller than the border thickness
+                        float outer_tl;
+                        float outer_tr;
+                        float outer_bl;
+                        float outer_br;
+                        if (BORDERS_ARE_INSET) {
+                            // Actual behavior
+                            outer_tl = tl;
+                            outer_tr = tr;
+                            outer_bl = bl;
+                            outer_br = br;
+                            tl = (tl > min(T, L)) ? tl - min(T, L) : tl;
+                            tr = (tr > min(T, R)) ? tr - min(T, R) : tr;
+                            bl = (bl > min(B, L)) ? bl - min(B, L) : bl;
+                            br = (br > min(B, R)) ? br - min(B, R) : br;
+                        } else {
+                            // hypothetical behavior - since inset borders is currently hardcoded as true
+                            outer_tl = (tl > min(T, L)) ? tl + min(T, L) : tl;
+                            outer_tr = (tr > min(T, R)) ? tr + min(T, R) : tr;
+                            outer_bl = (bl > min(B, L)) ? bl + min(B, L) : bl;
+                            outer_br = (br > min(B, R)) ? br + min(B, R) : br;
+                        }
+                        if (outer_tl > 0.0 && local.x < outer_tl && local.y < outer_tl)
+                            outerAlpha = step(length(local - vec2(outer_tl, outer_tl)), outer_tl);
+                        if (outer_tr > 0.0 && local.x > w - outer_tr && local.y < outer_tr)
+                            outerAlpha *= step(length(local - vec2(w - outer_tr, outer_tr)), outer_tr);
+                        if (outer_bl > 0.0 && local.x < outer_bl && local.y > h - outer_bl)
+                            outerAlpha *= step(length(local - vec2(outer_bl, h - outer_bl)), outer_bl);
+                        if (outer_br > 0.0 && local.x > w - outer_br && local.y < h - outer_br)
+                            outerAlpha *= step(length(local - vec2(w - outer_br, h - outer_br)), outer_br);
+                        if (outerAlpha < 0.5)
+                            discard;
+                        // ---------- Border logic ------------
+                        if (hasBorder) {
+                            float iw = w - L - R;
+                            float ih = h - T - B;
+                            vec2 innerLocal = local - vec2(L, T);
+                            // Check if pixel is inside inner rounded rect
+                            bool insideInner = true;
+                            // Top Left
+                            if (tl > 0.0 && innerLocal.x < tl && innerLocal.y < tl)
+                                insideInner = (length(innerLocal - vec2(tl, tl)) <= tl);
+                            // Top Right
+                            if (tr > 0.0 && innerLocal.x < iw - tr && innerLocal.y < tr)
+                                insideInner = insideInner && (length(innerLocal - vec2(iw - tr, tr)) <= tr);
+                            // Bottom Left
+                            if (bl > 0.0 && innerLocal.x < bl && innerLocal.y < ih - bl)
+                                insideInner = insideInner && (length(innerLocal - vec2(bl, ih - bl)) <= bl);
+                            // Bottom Right
+                            if (br > 0.0 && innerLocal.x < iw - br && innerLocal.y < ih - br)
+                                insideInner = insideInner && (length(innerLocal - vec2(iw - br, ih - br)) <= br);
+                            // Discard pixels inside inner rounded rect
+                            if (insideInner && innerLocal.x >= 0.0 && innerLocal.x <= iw && innerLocal.y >= 0.0 && innerLocal.y <= ih)
+                                discard;
+                            frag = vColor;
+                            return;
+                        }
+                        // ---------- Non-border rectangle or image ------------
+                        if (vTexSlot < 0.0) {
+                            frag = vColor;
+                        } else {
+                            int slot = int(vTexSlot + 0.5);
+                            if (slot == 0) frag = texture(uTex0, vUV);
+                            if (slot == 1) frag = texture(uTex1, vUV);
+                            if (slot == 2) frag = texture(uTex2, vUV);
+                            if (slot == 3) frag = texture(uTex3, vUV);
+                        }
+                    }
+                """
+            )
+            .Compile();
+    
+    type RectInstance =
+        struct
+            // rect
+            val x: float32
+            val y: float32
+            val w: float32
+            val h: float32
+            // color
+            val r: float32
+            val g: float32
+            val b: float32
+            val a: float32
+            // atlas region
+            val u0: float32
+            val v0: float32
+            val u1: float32
+            val v1: float32
+            // corner radius
+            val radiusTL: float32
+            val radiusTR: float32
+            val radiusBL: float32
+            val radiusBR: float32
+            // border widths
+            val borderL: float32
+            val borderR: float32
+            val borderT: float32
+            val borderB: float32
+            // texture atlas to take an image from
+            val texToUse: float32
+            new(x,y,w,h,u0,v0,u1,v1,r,g,b,a,tl,tr,bl,br,left,right,top,bottom,tex) = 
+                { 
+                    x = x;
+                    y = y;
+                    w = w;
+                    h = h;
+                    r = r;
+                    g = g;
+                    b = b;
+                    a = a;
+                    u0 = u0;
+                    v0 = v0;
+                    u1 = u1;
+                    v1 = v1;
+                    radiusTL = tl;
+                    radiusTR = tr;
+                    radiusBL = bl;
+                    radiusBR = br; 
+                    borderL = left;
+                    borderR = right;
+                    borderT = top;
+                    borderB = bottom;
+                    texToUse = tex;
+                }
+        end
+    
+    let f3 x y z =
+        new float3(x, y, z)
+
+    let f4 x y z w =
+        new float4(x, y, z, w)
+    
+    let f2 x y =
+        new float2(x, y)
+
+    let render () =
+        let vertexArray = OpenGl.GenVertexArray().Bind()
+        let vertexBuffer = OpenGl.GenBuffer();
+
+        vertexBuffer.Bind(GlBindTarget.ArrayBuffer) |> ignore
+        OpenGl.BufferData<RectInstance>(
+            GlBindTarget.ArrayBuffer,
+            new System.Span<RectInstance> [|
+            |],
+            GlBufferUsage.StaticDraw
+        ) |> ignore
+
+        // setup vertex shader attributes
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_POS)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_POS, 2, OpenGl.GL_FLOAT, GlScaling.Float, 2 * sizeof<float32>, 0))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_POS, 0u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_RECT)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_RECT, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 0))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_RECT, 1u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_COLOR)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_COLOR, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 4 * sizeof<float32>))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_COLOR, 1u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_UV)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_UV, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 8 * sizeof<float32>))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_UV, 1u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_RAD)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_RAD, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 12 * sizeof<float32>))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_RAD, 1u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_BORDER)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_BORDER, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 16 * sizeof<float32>))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_BORDER, 1u)
+
+        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_TEX)
+        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_TEX, 1, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 20 * sizeof<float32>))
+        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_TEX, 1u)
+
+    let init () =
+        let wasAlreadyInit = Glfw.Init ()
+        match wasAlreadyInit with
+        | true -> ()
+        | false ->
+            let code,message = Glfw.GetError()
+            raise <| new InvalidOperationException(sprintf "Failed to initialize GLFW: %A, %s" code message)
+
+    let run () =
+        Glfw.WindowHint(GlfwWindowHint.ContextVersionMajor, 4)
+        Glfw.WindowHint(GlfwWindowHint.ContextVersionMinor, 1)
+        Glfw.WindowHint(GlfwWindowHint.OpenGlProfile, Glfw.Constants.GLFW_OPENGL_CORE_PROFILE)
+
+        if Platform.IsMacOS then Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_FALSE)
+
+        let mutable windowInfo = 
+            GlfwWindow.CreateInfo (Title = "Hello World", Size = new int2 (640, 480), Monitor = GlfwMonitor.Null, Share = null)
+        use window = Glfw.CreateWindow (&windowInfo)
+
+        window.MakeContextCurrent()
+        Glfw.SwapInterval(1)
+
+        if not (Glad.Initialize (GlGetProcAddressFunc Glfw.PInvoke.GetProcAddress)) then raise <| InvalidOperationException("Failed to initialize OpenGL")
+
+        window.add_OnKey (GlfwKeyCallback (fun handle key _ _ _ ->
+            if key = GlfwKey.Escape then handle.ShouldClose <- true
+        ))
+
+        OpenGl.ClearColor(f4 0.2f 0.3f 0.3f 1f)
+
+        use program = OpenGl.CreateProgram().Attach( new System.Span<GlShader> [|vertexShader;fragmentShader|]).Link()
+
+        let view = float4x4.CreateLookAt(f3 0f 1f 3f, f3 0f 0f -4f, float3.UnitY)
+        let projection = float4x4.CreatePerspectiveFieldOfView(float32 <| Double.DegreesToRadians(60), 640f / 480f, 0.1f, 100f)
+        let mutable uniformValue = view * projection
+
+        while not window.ShouldClose do
+            Glfw.PollEvents()
+            OpenGl.Clear(GlClearBit.Color)
+            program.Use() |> ignore
+            program.Uniform(
+                    //viewProjection in utf-8 bytes
+                new ReadOnlySpan<byte> ([|118uy;105uy;101uy;119uy;80uy;114uy;111uy;106uy;101uy;99uy;116uy;105uy;111uy;110uy|]), &uniformValue)
+            window.SwapBuffers();
+
+    let start () =
+        init ()
+
+        try
+            run ()
+        finally
+            Glfw.Terminate();

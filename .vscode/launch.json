@@ -11,6 +11,16 @@
             "console": "internalConsole"
         },
         {
+            "name": "Run Brutal",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build-Brutal-Test",
+            "program": "${workspaceFolder}/Renderers/Flax.Renderers.Brutal/bin/Debug/net10.0/Flax.Renderers.Brutal.dll",
+            "cwd":"${workspaceFolder}/Renderers/Flax.Renderers.Brutal/bin/Debug/net10.0/",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        },
+        {
             "name": "Run Flax Tests",
             "type": "coreclr",
             "request": "launch",
