@@ -352,80 +352,99 @@ let flaxAttributeBuildersTests =
         ]
 
         testList "Borders" [
-            testPropertyWithConfig colorGenConfig "Left" <| fun width color ->
+            testPropertyWithConfig colorGenConfig "color" <| fun color ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = width; BorderColor = color };
-                        RightBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        TopBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        BottomBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
+                        BorderColor = color
+                        LeftBorder = 0us
+                        RightBorder = 0us
+                        TopBorder = 0us
+                        BottomBorder = 0us
                     }
                 
-                createBorderTest (fun builder -> builder { Left (width, color) }) expected "Left"
-            testPropertyWithConfig colorGenConfig "Right" <| fun width color ->
+                createBorderTest (fun builder -> builder { Color color }) expected "Border Color"
+            testProperty "Left" <| fun width ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        RightBorder = { BorderWidth = width; BorderColor = color };
-                        TopBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        BottomBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = width
+                        RightBorder = 0us
+                        TopBorder = 0us
+                        BottomBorder = 0us
                     }
                 
-                createBorderTest (fun builder -> builder { Right (width, color) }) expected "Right"
-            testPropertyWithConfig colorGenConfig "Top" <| fun width color ->
+                createBorderTest (fun builder -> builder { Left width }) expected "Left"
+            testProperty "Right" <| fun width ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        RightBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        TopBorder = { BorderWidth = width; BorderColor = color };
-                        BottomBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = 0us
+                        RightBorder = width
+                        TopBorder = 0us
+                        BottomBorder = 0us
                     }
                 
-                createBorderTest (fun builder -> builder { Top (width, color) }) expected "Top"
-            testPropertyWithConfig colorGenConfig "Bottom" <| fun width color ->
+                createBorderTest (fun builder -> builder { Right width }) expected "Right"
+            testProperty "Top" <| fun width ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        RightBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        TopBorder = { BorderWidth = 0us; BorderColor = Flax.ColorModule.Colors.Transparent };
-                        BottomBorder = { BorderWidth = width; BorderColor = color };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = 0us
+                        RightBorder = 0us
+                        TopBorder = width
+                        BottomBorder = 0us
                     }
                 
-                createBorderTest (fun builder -> builder { Bottom (width, color) }) expected "Bottom"
-            testPropertyWithConfig colorGenConfig "All" <| fun width color ->
+                createBorderTest (fun builder -> builder { Top width }) expected "Top"
+            testProperty "Bottom" <| fun width ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = width; BorderColor = color };
-                        RightBorder = { BorderWidth = width; BorderColor = color };
-                        TopBorder = { BorderWidth = width; BorderColor = color };
-                        BottomBorder = { BorderWidth = width; BorderColor = color };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = 0us
+                        RightBorder = 0us
+                        TopBorder = 0us
+                        BottomBorder = width
                     }
                 
-                createBorderTest (fun builder -> builder { All (width, color) }) expected "All"
-            testPropertyWithConfig colorGenConfig "Each" <| fun leftWidth leftColor rightWidth rightColor topWidth topColor bottomWidth bottomColor ->
+                createBorderTest (fun builder -> builder { Bottom width }) expected "Bottom"
+            testProperty "All" <| fun width ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = leftWidth; BorderColor = leftColor };
-                        RightBorder = { BorderWidth = rightWidth; BorderColor = rightColor };
-                        TopBorder = { BorderWidth = topWidth; BorderColor = topColor };
-                        BottomBorder = { BorderWidth = bottomWidth; BorderColor = bottomColor };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = width
+                        RightBorder = width
+                        TopBorder = width
+                        BottomBorder = width
+                    }
+                
+                createBorderTest (fun builder -> builder { All width }) expected "All"
+            testPropertyWithConfig colorGenConfig "Each" <| fun color leftWidth rightWidth topWidth bottomWidth ->
+                let expected = 
+                    {
+                        BorderColor = color
+                        LeftBorder = leftWidth
+                        RightBorder = rightWidth
+                        TopBorder = topWidth
+                        BottomBorder = bottomWidth
                     }
                 
                 createBorderTest (fun builder -> builder { 
-                    Left (leftWidth, leftColor) 
-                    Right (rightWidth, rightColor) 
-                    Top (topWidth, topColor) 
-                    Bottom (bottomWidth, bottomColor) 
+                    Color color
+                    Left leftWidth
+                    Right rightWidth
+                    Top topWidth
+                    Bottom bottomWidth
                 }) expected "Each"
-            testPropertyWithConfig colorGenConfig "Override Left" <| fun allWidth allColor leftWidth leftColor ->
+            testProperty"Override Left" <| fun allWidth leftWidth ->
                 let expected = 
                     {
-                        LeftBorder = { BorderWidth = leftWidth; BorderColor = leftColor };
-                        RightBorder = { BorderWidth = allWidth; BorderColor = allColor };
-                        TopBorder = { BorderWidth = allWidth; BorderColor = allColor };
-                        BottomBorder = { BorderWidth = allWidth; BorderColor = allColor };
+                        BorderColor = Flax.ColorModule.Colors.Transparent;
+                        LeftBorder = leftWidth
+                        RightBorder = allWidth
+                        TopBorder = allWidth
+                        BottomBorder = allWidth
                     }
                 
-                createBorderTest (fun builder -> builder { All (allWidth, allColor); Left (leftWidth, leftColor) }) expected "Override Left"
+                createBorderTest (fun builder -> builder { All allWidth; Left leftWidth }) expected "Override Left"
         ]
     ]

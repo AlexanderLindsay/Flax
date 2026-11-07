@@ -35,15 +35,11 @@ and SizingAxis
 
 type BorderData =
     {
-        LeftBorder: BorderSide
-        RightBorder: BorderSide
-        TopBorder: BorderSide
-        BottomBorder: BorderSide
-    }
-and BorderSide =
-    {
         BorderColor: Color
-        BorderWidth: uint16
+        LeftBorder: uint16
+        RightBorder: uint16
+        TopBorder: uint16
+        BottomBorder: uint16
     }
 
 type PointerState =

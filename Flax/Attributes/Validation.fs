@@ -50,19 +50,23 @@ let validateSize (size: Sizing) =
     }
 
 let validateBorders borders =
-    [
-        borders.LeftBorder, "Left";
-        borders.RightBorder, "Right";
-        borders.TopBorder, "Top";
-        borders.BottomBorder, "Bottom";
-    ]
-    |> List.toSeq
-    |> Seq.collect (fun (border, name) ->
-        seq {
-            if border.BorderWidth < 0us then yield ErrorMessage <| zeroOrGreater (name + " Border")
-            yield! validateColor ( name + " Border") border.BorderColor
-        }
-    )
+    let widthValidations = 
+        [
+            borders.LeftBorder, "Left";
+            borders.RightBorder, "Right";
+            borders.TopBorder, "Top";
+            borders.BottomBorder, "Bottom";
+        ]
+        |> List.toSeq
+        |> Seq.collect (fun (width, name) ->
+            seq {
+                if width < 0us then yield ErrorMessage <| zeroOrGreater (name + " Border")
+            }
+        )
+    seq {
+        yield! validateColor "Border Color" borders.BorderColor
+        yield! widthValidations
+    }
 
 let validateCornerRadius cornerRadius =
     [

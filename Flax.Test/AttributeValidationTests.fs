@@ -226,10 +226,11 @@ let flaxAttributeValidationTests =
 
                 let borders =
                     {
-                        LeftBorder = { BorderWidth = l; BorderColor = borderColor }
-                        TopBorder = { BorderWidth = t; BorderColor = borderColor }
-                        RightBorder = { BorderWidth = r; BorderColor = borderColor }
-                        BottomBorder = { BorderWidth = b; BorderColor = borderColor }
+                        BorderColor = borderColor
+                        LeftBorder = l
+                        TopBorder = t
+                        RightBorder = r
+                        BottomBorder = b
                     }
                 
                 let actual = validateBorders borders
@@ -247,23 +248,21 @@ let flaxAttributeValidationTests =
                 Expect.sequenceContainsOrder actual expected "border width messages"
 
                 if Seq.isEmpty expected then Expect.isEmpty actual "no errors"
-            testPropertyWithConfig invalidColorGenConfig "colors" <| fun l t r b ->
+            testPropertyWithConfig invalidColorGenConfig "color" <| fun color ->
                 let width = 0us
                 let borders =
                     {
-                        LeftBorder = { BorderWidth = width; BorderColor = l }
-                        TopBorder = { BorderWidth = width; BorderColor = t }
-                        RightBorder = { BorderWidth = width; BorderColor = r }
-                        BottomBorder = { BorderWidth = width; BorderColor = b }
+                        BorderColor = color
+                        LeftBorder = width
+                        TopBorder = width
+                        RightBorder = width
+                        BottomBorder = width
                     }
                 
                 let actual = validateBorders borders
                 let expected =
                     seq {
-                        yield! validateColor "Left Border" borders.LeftBorder.BorderColor
-                        yield! validateColor "Right Border" borders.RightBorder.BorderColor
-                        yield! validateColor "Top Border" borders.TopBorder.BorderColor
-                        yield! validateColor "Bottom Border" borders.BottomBorder.BorderColor
+                        yield! validateColor "Border Color" color
                     }
 
                 Expect.sequenceContainsOrder actual expected "border color messages"

@@ -146,7 +146,8 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 }
                 attrs.onHover <| onClick (dispatch ChangeSquareColor)
                 attrs.border {
-                    All (3us, Colors.Black)
+                    Color Colors.Black
+                    All 3us
                 }
                 attrs.cornerRadius {
                     All 5f
@@ -159,10 +160,11 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     Height (fixedSize 50f)
                 }
                 attrs.border {
-                    Left (1us, Colors.Black)
-                    Top (2us, Colors.Black)
-                    Right (3us, Colors.Black)
-                    Bottom (4us, Colors.Black)
+                    Color Colors.Black
+                    Left 1us
+                    Top 2us
+                    Right 3us
+                    Bottom 4us
                 }
                 match model.ModalState with
                 | Closed ->

@@ -312,6 +312,10 @@ module Renderer =
         //OpenGl.BufferData(GlBindTarget.ArrayBuffer, null, GlBufferUsage.DynamicDraw)
     
     let render width height (commands: RenderCommand list) =
+        //go through list of commands
+        //acculumlate rects and text opengl data
+        //when scissors is started or ended draw out data
+        //at the end draw out any remaining data
         commands
         |> List.fold (fun state cmd ->
             match cmd.RenderType with
@@ -324,5 +328,10 @@ module Renderer =
                     rect cmd.BoundingBox t color rectangeData.CornerRadius
                 )
                 |> ignore
+            | Border borderData -> ()
+            | Image imageData -> ()
+            | CustomDisplay custom -> ()
+            | ScissorStart -> ()
+            | ScissorEnd -> ()
             state
         ) 0

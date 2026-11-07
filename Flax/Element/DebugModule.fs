@@ -90,7 +90,8 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
     let expandCollapseButtonConfig =
         expandCollapseButtonConfigBase @ [
             attrs.border {
-                All (1us, debugColors.BorderColor)
+                Color debugColors.BorderColor
+                All 1us
             }
             attrs.onHover toggleExpand
             attrs.hover [
@@ -167,10 +168,10 @@ let addTypeLabels renderCommands state =
             |> renderDebugLabelBox debugColors.RectangleTypeColor "Rectangle"
         | Border borderData ->
             let hasBorders =
-                borderData.Borders.BottomBorder.BorderWidth > 0us
-                || borderData.Borders.TopBorder.BorderWidth > 0us
-                || borderData.Borders.LeftBorder.BorderWidth > 0us
-                || borderData.Borders.RightBorder.BorderWidth > 0us
+                borderData.Borders.BottomBorder > 0us
+                || borderData.Borders.TopBorder > 0us
+                || borderData.Borders.LeftBorder > 0us
+                || borderData.Borders.RightBorder > 0us
             if hasBorders then
                 st
                 |> renderDebugLabelBox debugColors.BorderTypeColor "Border"
@@ -296,7 +297,10 @@ let addDebugTitleRow title subtitle state =
         [
             attrs.size { Width fillSpace }
             attrs.pad { All 5us }
-            attrs.border { Bottom (1us, debugColors.BorderColor) }
+            attrs.border { 
+                Color debugColors.BorderColor
+                Bottom 1us
+            }
         ]
         |> Attributes.Funcs.buildContainerConfig 
 
@@ -482,7 +486,10 @@ let addDebugDetailSection inbox renderCommandsMap tree state =
             attrs.clipVertical
             attrs.backgroundColor debugColors.BackgroundColor
             attrs.direction TopToBottom
-            attrs.border { Top (1us, debugColors.BorderColor) }
+            attrs.border { 
+                Color debugColors.BorderColor
+                Top 1us
+            }
             attrs.pad { Bottom 20us }
         ]
         |> Attributes.Funcs.buildContainerConfig 
@@ -588,7 +595,10 @@ let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messages
             attrs.pad { All 5us }
             attrs.gap 5us
             attrs.onHover showMessages
-            attrs.border { Bottom (1us, debugColors.BorderColor) }
+            attrs.border { 
+                Color debugColors.BorderColor
+                Bottom 1us
+            }
             attrs.hover [
                 attrs.backgroundColor debugColors.HoverColor
             ]
@@ -648,14 +658,8 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
                 |> List.tryHead
             )
             |> Option.map (fun rc ->
-                let debugBorderInner = {
-                    BorderColor = debugColors.SelectedDebugInnerColor
-                    BorderWidth = 1us
-                }
-                let debugBorderOuter = {
-                    BorderColor = debugColors.SelectedDebugOuterColor
-                    BorderWidth = 3us
-                }
+                let debugBorderInnerWidth = 1us
+                let debugBorderOuterWidth = 3us
 
                 let cornerRadius = {
                     TopLeft = 0f
@@ -670,10 +674,11 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
                         BoundingBox = rc.BoundingBox;
                         RenderType = Border { 
                             Borders = {
-                                LeftBorder = debugBorderOuter
-                                RightBorder = debugBorderOuter
-                                TopBorder = debugBorderOuter
-                                BottomBorder = debugBorderOuter
+                                BorderColor = debugColors.SelectedDebugOuterColor
+                                LeftBorder = debugBorderOuterWidth
+                                RightBorder = debugBorderOuterWidth
+                                TopBorder = debugBorderOuterWidth
+                                BottomBorder = debugBorderOuterWidth
                             };
                             CornerRadius = cornerRadius
                         }
@@ -689,10 +694,11 @@ let createDebugSidebar inbox finalize (state: ElementContextState) (renderComman
                             }
                         RenderType = Border { 
                             Borders = {
-                                LeftBorder = debugBorderInner
-                                RightBorder = debugBorderInner
-                                TopBorder = debugBorderInner
-                                BottomBorder = debugBorderInner
+                                BorderColor = debugColors.SelectedDebugInnerColor
+                                LeftBorder = debugBorderInnerWidth
+                                RightBorder = debugBorderInnerWidth
+                                TopBorder = debugBorderInnerWidth
+                                BottomBorder = debugBorderInnerWidth
                             };
                             CornerRadius = cornerRadius
                         }
