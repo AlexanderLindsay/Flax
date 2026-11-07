@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="BrutalWrappers.fs" />
     <Compile Include="BrutalRenderer.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
