@@ -258,11 +258,20 @@ module Renderer =
             tex.texToUse
             )
     
+    
+    type Programs =
+        {
+            QuadProgram: GlProgram
+            QuadVAO: GlVertexArray
+            QuadVBO: GlBuffer
+            QuadInstanceVBO: GlBuffer
+        }
+
     let initializeOpenGl () =
 
-        use program = OpenGl.CreateProgram().Attach( new System.Span<GlShader> [|vertexShader;fragmentShader|]).Link()
+        let quadProgram = OpenGl.CreateProgram().Attach( new System.Span<GlShader> [|vertexShader;fragmentShader|]).Link()
 
-        program.Use()
+        quadProgram.Use()
         |> uniformi "uTex0" 0
         |> uniformi "uTex1" 1
         |> uniformi "uTex2" 2
@@ -271,10 +280,12 @@ module Renderer =
 
         // create unit quad VBO (0..1)
         let quadVerts = [| 0f; 0f; 1f; 0f; 1f; 1f; 0f; 1f|]
-        OpenGl.GenVertexArray().Bind() |> ignore
-        OpenGl.GenBuffer()
-            .Bind(GlBindTarget.ArrayBuffer)
-            |> ignore
+        let quadVAO = 
+            OpenGl.GenVertexArray().Bind()
+        let quadVBO =
+            OpenGl.GenBuffer()
+                .Bind(GlBindTarget.ArrayBuffer)
+                |> ignore
         OpenGl.BufferData(GlBindTarget.ArrayBuffer, quadVerts, GlBufferUsage.StaticDraw)
 
         // setup vertex shader attributes
@@ -306,20 +317,95 @@ module Renderer =
         OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_TEX, 1, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 20 * sizeof<float32>))
         OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_TEX, 1u)
 
-        OpenGl.GenBuffer()
-            .Bind(GlBindTarget.ArrayBuffer)
-            |> ignore
+        let quadInstanceVBO = 
+            OpenGl.GenBuffer()
+                .Bind(GlBindTarget.ArrayBuffer)
         //OpenGl.BufferData(GlBindTarget.ArrayBuffer, null, GlBufferUsage.DynamicDraw)
+
+        quadProgram
     
-    let render width height (commands: RenderCommand list) =
+    type RenderData =
+        {
+            DrawCount: int
+            Screen: int2
+            Images: uint32 list //only 32 available at once, if reach limit then draw
+            Rectangles: RectInstance list
+        }
+    
+    let initRenderData width height =
+        {
+            DrawCount = 0
+            Screen = i2 width height
+            Images = []
+            Rectangles = []
+        }
+    
+    let renderRectangles programs renderData =
+        let hasRectangles = 
+            renderData.Rectangles
+            |> List.isEmpty
+            |> not
+        
+        match hasRectangles with
+        | false -> renderData
+        | true ->
+            let quadProgram = 
+                programs
+                    .QuadProgram
+                    .Use()
+            
+            renderData.Images
+            |> List.iteri (fun i imageId ->
+                OpenGl.ActiveTexture(GlEnum <| OpenGl.GL_TEXTURE0 + (uint32 i))
+                OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, imageId)
+            )
+
+            quadProgram
+            |> uniformi2 "uScreen" renderData.Screen
+            |> ignore
+
+            programs.QuadVAO.Bind()
+            |> ignore
+
+            programs.QuadInstanceVBO.Bind(GlBindTarget.ArrayBuffer)
+            |> ignore
+
+            let count = renderData.Rectangles.Length
+            let rectArray =
+                renderData.Rectangles
+                |> List.rev
+                |> List.toArray
+            use rects = fixed new ReadOnlySpan<RectInstance>(rectArray)
+            let ptr = NativeInterop.NativePtr.toVoidPtr rects
+            OpenGl.BufferSubData(OpenGl.GL_ARRAY_BUFFER, 0, nativeint <| count * sizeof<RectInstance>, ptr)
+
+            OpenGl.Draw(GlTopology.TriangleFan, 4, count, 0,  0)
+
+            //update draw count and clear drawn images/rects
+            { renderData with DrawCount = renderData.DrawCount + 1; Images = []; Rectangles = [] }
+    
+    let enableScissor (screen: int2) boundingBox =
+        let x = int boundingBox.X
+        let y = screen.Y - (int <| boundingBox.Y + boundingBox.Height)
+        let w = int boundingBox.Width
+        let h = int boundingBox.Height
+
+        OpenGl.Enable(GlCapability.ScissorTest)
+        OpenGl.Scissor(x,y,w,h)
+    
+    let disableScissor () =
+        OpenGl.Disable(GlCapability.ScissorTest)
+
+    let handleRenderCommands programs width height (commands: RenderCommand list) =
         //go through list of commands
         //acculumlate rects and text opengl data
         //when scissors is started or ended draw out data
+        //if image count approaches 32 images than draw out data - 32 because 32 is max of number of textures that a shader can support at once(?)
         //at the end draw out any remaining data
         commands
         |> List.fold (fun state cmd ->
             match cmd.RenderType with
-            | Text textData -> ()
+            | Text textData -> state
             | Rectangle rectangeData ->
                 rectangeData.BackgroundColor
                 |> Option.map (fun backgroundColor ->
@@ -327,11 +413,25 @@ module Renderer =
                     let t = emptyTexture
                     rect cmd.BoundingBox t color rectangeData.CornerRadius
                 )
-                |> ignore
-            | Border borderData -> ()
-            | Image imageData -> ()
-            | CustomDisplay custom -> ()
-            | ScissorStart -> ()
-            | ScissorEnd -> ()
-            state
-        ) 0
+                |> Option.map (fun rd ->
+                    { state with Rectangles = rd :: state.Rectangles }
+                )
+                |> Option.defaultValue state
+            | Border borderData -> state
+            | Image imageData -> state
+            | CustomDisplay custom -> state
+            | ScissorStart ->
+                let state' = 
+                    state
+                    |> renderRectangles programs
+                    //|> renderText
+                enableScissor state.Screen cmd.BoundingBox
+                state'
+            | ScissorEnd ->
+                let state' = 
+                    state
+                    |> renderRectangles programs
+                    //|> renderText
+                disableScissor ()
+                state'
+        ) (initRenderData width height)
