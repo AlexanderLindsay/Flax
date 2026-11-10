@@ -5,6 +5,7 @@ open Brutal.Numerics
 open Brutal.OpenGlApi
 
 module Wrappers =
+    open Flax.Attributes.Models
 
     let i2 x y = 
         new int2(x,y)
@@ -47,3 +48,14 @@ module Wrappers =
         let a = color.A |> colorIntToFloat
 
         f4 r g b a
+    
+    let floatBorders (borders: BorderData) =
+        let left = float32 borders.LeftBorder
+        let right = float32 borders.RightBorder
+        let top = float32 borders.TopBorder
+        let bottom = float32 borders.BottomBorder
+
+        f4 left right top bottom
+    
+    let span<'t> (array: 't array) = 
+        new ReadOnlySpan<'t>(array)
