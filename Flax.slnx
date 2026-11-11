@@ -3,4 +3,5 @@
   <Project Path="Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj" />
   <Project Path="Flax.Test/Flax.Test.fsproj" />
   <Project Path="Flax/Flax.fsproj" />
+  <Project Path="FlaxElmish/FlaxElmish.fsproj" />
 </Solution>

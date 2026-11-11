@@ -94,6 +94,7 @@ type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
     | SetPointerState of PointerState
+    | GetPointerState of AsyncReplyChannel<PointerState>
     | UpdateMouseScroll of MouseScrollData
     | SetScrollOffset of ElementId * Vector2
     | GetScrollData of ElementId*AsyncReplyChannel<ElementScrollOffset option>

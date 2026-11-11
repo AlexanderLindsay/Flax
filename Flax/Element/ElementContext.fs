@@ -817,6 +817,9 @@ type ElementContext (measureFont, pointerState, width, height) =
             closeOpenElement state
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
+        | GetPointerState channel ->
+            channel.Reply state.PointerState
+            state
         | UpdateMouseScroll sd ->
             state
             |> updateMouseScrollStates sd
@@ -918,6 +921,9 @@ type ElementContext (measureFont, pointerState, width, height) =
     
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState
+
+    member _.GetPointerState () =
+        agent.PostAndReply ((fun channel -> GetPointerState channel), -1)
 
     member _.UpdateMouseScroll (delta: System.Numerics.Vector2) deltaTime =
         if delta.X <> 0f || delta.Y <> 0f then
