@@ -117,18 +117,13 @@ let emptyLayout =
         AspectRatio = 0f
     }
 
-let emptyBorderSide =
-    {
-        BorderWidth = 0us;
-        BorderColor = Colors.Transparent;
-    }
-
 let emptyBorders =
     {
-        LeftBorder = emptyBorderSide;
-        RightBorder = emptyBorderSide;
-        TopBorder = emptyBorderSide;
-        BottomBorder = emptyBorderSide;
+        BorderColor = Colors.Transparent;
+        LeftBorder = 0us;
+        RightBorder = 0us;
+        TopBorder = 0us;
+        BottomBorder = 0us;
     }
 
 let emptyCornerRadius =

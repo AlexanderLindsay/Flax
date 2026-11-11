@@ -1,6 +1,10 @@
 <Solution>
   <Project Path="Renderers/Flax.Renderers.Raylib.Test/Flax.Renderers.Raylib.Test.fsproj" />
   <Project Path="Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj" />
+  <Folder Name="/Renderers/">
+    <Project Path="Renderers/Flax.Renderers.Brutal/Flax.Renderers.Brutal.fsproj" />
+    <Project Path="Renderers/Flax.Renderers.Test.Base/Flax.Renderers.Test.Base.fsproj" />
+  </Folder>
   <Project Path="Flax.Test/Flax.Test.fsproj" />
   <Project Path="Flax/Flax.fsproj" />
   <Project Path="FlaxElmish/FlaxElmish.fsproj" />

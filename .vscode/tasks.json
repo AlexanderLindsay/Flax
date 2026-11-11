@@ -62,6 +62,19 @@
                 "kind": "build",
                 "isDefault": true
             },
+            "label": "Build-Brutal-Test",
+            "detail": "Build the Flax.Renderers.Brutal.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Brutal/Flax.Renderers.Brutal.fsproj"
+        },
+        {
+            "type": "shell",
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "label": "Build-Flax-Test",
             "detail": "Build the Flax.Test.fsproj project using dotnet build",
             "command": "dotnet build ${workspaceFolder}/Flax.Test/Flax.Test.fsproj"

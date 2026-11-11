@@ -782,9 +782,9 @@ let setScrollOffset elementId offset state =
 
     { state with ScrollOffsets = scrollOffsets }
 
-type ElementContext (measureFont, pointerState, width, height) =
+type ElementContext (measureFont, pointerState, width, height, options) =
 
-    static let initElementContext measureFont pointerState width height=
+    static let initElementContext measureFont pointerState width height options=
         {
             Tree = emptyTree
             OpenElements = []
@@ -798,13 +798,14 @@ type ElementContext (measureFont, pointerState, width, height) =
             Height = height
             ScrollOffsets = Map.empty
             Messages = []
+            Options = options
         }
 
     static let updateElementContext inbox state msg =
         match msg with
         | InitRoot showDebug ->
-            let width = if showDebug then state.Width - DEBUG_WIDTH else state.Width
-            let root = createRoot width state.Height
+            let width = if showDebug then state.Width - state.Options.DebugWidth else state.Width
+            let root = createRoot (float32 width) (float32 state.Height)
             { state with
                 Tree = createTree root
                 OpenElements = [root];
@@ -815,6 +816,8 @@ type ElementContext (measureFont, pointerState, width, height) =
             openContainerElement elementConfig state
         | CloseElement ->
             closeOpenElement state
+        | SetDimensions (width,height) ->
+            { state with Width = width; Height = height }
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
         | GetPointerState channel ->
@@ -856,7 +859,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             let (finalState, debugSidebar, selectedBorder) = createDebugSidebar inbox finalize finalizedState layout
             let debugLayoutCommands = 
                 debugSidebar
-                |> Option.map (buildRenderCommands (x + finalState.Width - DEBUG_WIDTH,y) finalState.ScrollOffsets)
+                |> Option.map (buildRenderCommands (x + float32 (finalState.Width - finalState.Options.DebugWidth),y) finalState.ScrollOffsets)
                 |> Option.defaultValue []
 
             debugSidebar
@@ -871,13 +874,13 @@ type ElementContext (measureFont, pointerState, width, height) =
             let clipStart = {
                 Id = { Name = Some "root_clip_start"; SequenceNumber = 0 };
                 RenderType = ScissorStart;
-                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
             }
 
             let clipEnd = {
                 Id = { Name = Some "root_clip_end"; SequenceNumber = 0 };
                 RenderType = ScissorEnd;
-                BoundingBox = { X = x; Y = y; Width = finalState.Width; Height = finalState.Height };
+                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
             }
 
             let wrappedWithClip = [clipStart] @ layoutWithDebug @ [clipEnd]
@@ -897,6 +900,7 @@ type ElementContext (measureFont, pointerState, width, height) =
                 Height = state.Height
                 ScrollOffsets = finalState.ScrollOffsets
                 Messages = []
+                Options = finalState.Options
             }
 
     let agent = MailboxProcessor.Start(fun inbox ->
@@ -909,7 +913,7 @@ type ElementContext (measureFont, pointerState, width, height) =
             return! messageLoop state'
         }
 
-        initElementContext measureFont pointerState width height
+        initElementContext measureFont pointerState width height options
         |> messageLoop 
     )
 
@@ -918,6 +922,9 @@ type ElementContext (measureFont, pointerState, width, height) =
     
     member _.CloseElement () =
         agent.Post CloseElement
+    
+    member _.SetDimensions width height =
+        agent.Post <| SetDimensions (width, height)
     
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState
@@ -949,3 +956,9 @@ type ElementContext (measureFont, pointerState, width, height) =
     
     member _.Close (x,y) =
         agent.PostAndReply ((fun channel -> GetElements ((x,y),channel)), -1)
+
+let elementContext width height measureFont initialPointerState =
+    ElementContext (measureFont, initialPointerState, width, height, Flax.Models.defaultFlaxOptions)
+
+let elementContextWithOptions width height measureFont initialPointerState options =
+    ElementContext (measureFont, initialPointerState, width, height, options)

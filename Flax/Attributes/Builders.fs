@@ -3,59 +3,51 @@ module Flax.Attributes.Builders
 open Models
 open Configs
 open Flax.Helpers
+open Flax.ColorModule
 
 type BorderBuilder () =
     member _.Yield _ : BorderData =
-        {
-            LeftBorder = emptyBorderSide;
-            TopBorder = emptyBorderSide;
-            RightBorder = emptyBorderSide;
-            BottomBorder = emptyBorderSide;
-        }
+        emptyBorders
     
     member inline _.Run b : Attributes = Borders b
 
+    [<CustomOperation("Color")>]
+    member inline _.Color (b: BorderData, color) =
+        { b with
+            BorderColor = color;
+        }
+
     [<CustomOperation("All")>]
-    member inline _.All (b: BorderData, widthColor) =
-        let (width, color) = widthColor
-        let side = { BorderColor = color; BorderWidth = width }
-        {
-            LeftBorder = side;
-            TopBorder = side;
-            RightBorder = side;
-            BottomBorder = side;
+    member inline _.All (b: BorderData, width) =
+        { b with
+            LeftBorder = width;
+            TopBorder = width;
+            RightBorder = width;
+            BottomBorder = width;
         }
 
     [<CustomOperation("Left")>]
-    member inline _.Left (b: BorderData, widthColor) =
-        let (width, color) = widthColor
-        let side = { BorderColor = color; BorderWidth = width }
+    member inline _.Left (b: BorderData, width) =
         { b with
-            LeftBorder = side;
+            LeftBorder = width;
         }
 
     [<CustomOperation("Top")>]
-    member inline _.Top (b: BorderData, widthColor) =
-        let (width, color) = widthColor
-        let side = { BorderColor = color; BorderWidth = width }
+    member inline _.Top (b: BorderData, width) =
         { b with
-            TopBorder = side;
+            TopBorder = width;
         }
 
     [<CustomOperation("Right")>]
-    member inline _.Right (b: BorderData, widthColor) =
-        let (width, color) = widthColor
-        let side = { BorderColor = color; BorderWidth = width }
+    member inline _.Right (b: BorderData, width) =
         { b with
-            RightBorder = side;
+            RightBorder = width;
         }
 
     [<CustomOperation("Bottom")>]
-    member inline _.Bottom (b: BorderData, widthColor) =
-        let (width, color) = widthColor
-        let side = { BorderColor = color; BorderWidth = width }
+    member inline _.Bottom (b: BorderData, width) =
         { b with
-            BottomBorder = side;
+            BottomBorder = width;
         }
 
 type CornerRadiusBuilder<'T> (toAttr: CornerRadius -> 'T) =

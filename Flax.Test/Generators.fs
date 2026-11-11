@@ -89,26 +89,20 @@ let invalidColorGenConfig =
         arbitrary = [typeof<InvalidColorGen>]
     }
 
-type BorderSideGen =
-    static member BorderSide () =
-        Gen.map2 (fun width color ->
-            { BorderColor = color; BorderWidth = width }
-        ) (ArbMap.defaults |> ArbMap.generate<uint16>) (Arb.toGen <| ColorGen.Color ())
-        |> Arb.fromGen
-
 type BorderGen =
     static member Border () =
-        BorderSideGen.BorderSide ()
-        |> Arb.toGen
+        ArbMap.defaults 
+        |> ArbMap.generate<uint16>
         |> Gen.four
-        |> Gen.map (fun (left,right,top,bottom) ->
+        |> Gen.map2 (fun color (left,right,top,bottom) ->
             { 
+                BorderColor = color
                 LeftBorder = left 
                 RightBorder = right
                 TopBorder = top
                 BottomBorder = bottom
             }
-        )
+        ) (Arb.toGen <| ColorGen.Color ())
         |> Arb.fromGen
 
 type CornerRadiusGen =
@@ -165,7 +159,6 @@ let containerArbsConfig =
             typeof<FloatingGen>;
             typeof<CornerRadiusGen>;
             typeof<BorderGen>;
-            typeof<BorderSideGen>;
             typeof<ColorGen>;
             typeof<LayoutGen>;
             typeof<PaddingGen>;
