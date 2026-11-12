@@ -140,8 +140,8 @@ module BrutalTest =
             OpenGl.DepthMask(false)
 
             ui
-            |> build ec (0f, 0f) false
-            |> handleRenderCommands programs width height
+            |> build ec (0f, 0f) true
+            |> handleRenderCommands programs (float32 width) (float32 height)
             |> ignore
 
             testProgram.Use() |> ignore

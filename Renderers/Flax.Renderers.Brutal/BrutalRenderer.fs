@@ -354,7 +354,7 @@ module Renderer =
     type RenderData =
         {
             DrawCount: int
-            Screen: int2
+            Screen: float2
             Images: uint32 list //only 32 available at once, if reach limit then draw
             Rectangles: RectInstance list
         }
@@ -362,7 +362,7 @@ module Renderer =
     let initRenderData width height =
         {
             DrawCount = 0
-            Screen = i2 width height
+            Screen = f2 width height
             Images = []
             Rectangles = []
         }
@@ -388,7 +388,7 @@ module Renderer =
             )
 
             quadProgram
-            |> uniformi2 "uScreen" renderData.Screen
+            |> uniformf2 "uScreen" renderData.Screen
             |> ignore
 
             programs.QuadVAO.Bind()
@@ -412,9 +412,9 @@ module Renderer =
             //update draw count and clear drawn images/rects
             { renderData with DrawCount = renderData.DrawCount + 1; Images = []; Rectangles = [] }
     
-    let enableScissor (screen: int2) boundingBox =
+    let enableScissor (screen: float2) boundingBox =
         let x = int boundingBox.X
-        let y = screen.Y - (int <| boundingBox.Y + boundingBox.Height)
+        let y = int <| screen.Y - (boundingBox.Y + boundingBox.Height)
         let w = int boundingBox.Width
         let h = int boundingBox.Height
 
