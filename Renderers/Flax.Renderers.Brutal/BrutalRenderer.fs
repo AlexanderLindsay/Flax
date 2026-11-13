@@ -21,6 +21,11 @@ module Renderer =
     let VTX_ATTR_QUAD_BORDER = 5u
     let VTX_ATTR_QUAD_TEX = 6u
 
+    let VTX_ATTR_GLYPH_POS = 0u
+    let VTX_ATTR_GLYPH_UV = 1u
+    let VTX_ATTR_GLYPH_COLOR = 2u
+    let VTX_ATTR_GLYPH_TEX = 3u
+
     type TextureInfo =
         {
             u0: float32;
@@ -124,17 +129,32 @@ module Renderer =
             -1f
             )
     
+    type GlyphVtx =
+        struct
+            val x: float32
+            val y: float32
+            val u: float32
+            val v: float32
+            val r: float32
+            val g: float32
+            val b: float32
+            val a: float32
+            val atlasTexUnit: float32
+        end
+    
     type Programs =
         {
             QuadProgram: GlProgram
+            TextProgram: GlProgram
             QuadVAO: GlVertexArray
             QuadVBO: GlBuffer
             QuadInstanceVBO: GlBuffer
+            TextVAO: GlVertexArray
+            TextVBO: GlBuffer
             ImageTextures: Map<ImageId, TextureInfo>
         }
-
-    let initializeOpenGl () =
-
+    
+    let setupQuadProgram () =
         //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L115
         use vertexShader =
             OpenGl
@@ -292,6 +312,80 @@ module Renderer =
                 .Compile();
 
         let quadProgram = OpenGl.CreateProgram().Attach( new System.Span<GlShader> [|vertexShader;fragmentShader|]).Link()
+        quadProgram
+    
+    let setupTextProgram () =
+        //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L255
+        use vertexShader =
+            OpenGl
+                .CreateShader(GlShaderType.Vertex)
+                .SetSource(
+                    """
+                    #version 410 core
+                    precision mediump float;
+                    layout(location = 0) in vec2 aPos;
+                    layout(location = 1) in vec2 aUV;
+                    layout(location = 2) in vec4 aColor;
+                    layout(location = 3) in float aTexSlot;
+                    uniform vec2 uScreen;
+                    out vec2 vUV;
+                    out vec4 vColor;
+                    out float vTexSlot;
+                    void main() {
+                        vec2 ndc = (aPos / uScreen) * 2.0 - 1.0;
+                        gl_Position = vec4(ndc * vec2(1.0, -1.0), 0.0, 1.0);
+                        vUV = aUV;
+                        vColor = aColor;
+                        vTexSlot = aTexSlot;
+                    }
+                    """
+                )
+                .Compile()
+
+        //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L275
+        use fragmentShader =
+            OpenGl
+                .CreateShader(GlShaderType.Fragment)
+                .SetSource(
+                    """
+                    #version 410 core
+                    precision mediump float;
+                    in vec2 vUV;
+                    in vec4 vColor;
+                    in float vTexSlot;
+                    uniform sampler2D uTex0;
+                    uniform sampler2D uTex1;
+                    uniform sampler2D uTex2;
+                    uniform sampler2D uTex3;
+                    out vec4 fragColor;
+                    void main() {
+                        int slot = int(vTexSlot + 0.5);
+                        float coverage;
+                        if (slot == 0) coverage = texture(uTex0, vUV).r;
+                        if (slot == 1) coverage = texture(uTex1, vUV).r;
+                        if (slot == 2) coverage = texture(uTex2, vUV).r;
+                        if (slot == 3) coverage = texture(uTex3, vUV).r;
+                        fragColor = vec4(vColor.rgb, vColor.a * coverage);
+                    }
+                    """
+                )
+                .Compile()
+
+        let textProgram = OpenGl.CreateProgram().Attach( new System.Span<GlShader> [|vertexShader;fragmentShader|]).Link()
+        textProgram
+    
+    let setupFloatVertexAttributeD location count stride offset divisor =
+        OpenGl.EnableVertexAttribArray(location)
+        OpenGl.VertexAttribute(new GlAttribute(location, count, OpenGl.GL_FLOAT, GlScaling.Float, stride, offset))
+        OpenGl.VertexAttribDivisor(location, divisor)
+
+    let setupFloatVertexAttribute location count stride offset =
+        OpenGl.EnableVertexAttribArray(location)
+        OpenGl.VertexAttribute(new GlAttribute(location, count, OpenGl.GL_FLOAT, GlScaling.Float, stride, offset))
+
+    let initializeOpenGl () =
+
+        let quadProgram = setupQuadProgram ()
 
         quadProgram.Use()
         |> uniformi "uTex0" 0
@@ -310,44 +404,52 @@ module Renderer =
         OpenGl.BufferData(GlBindTarget.ArrayBuffer, quadVerts, GlBufferUsage.StaticDraw)
 
         // setup vertex shader attributes
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_POS)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_POS, 2, OpenGl.GL_FLOAT, GlScaling.Float, 2 * sizeof<float32>, 0))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_POS, 0u)
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_POS 2 (2 * sizeof<float32>) 0 0u
 
         quadVAO.Bind() |> ignore
         let quadInstanceVBO = 
             OpenGl.GenBuffer()
                 .Bind(GlBindTarget.ArrayBuffer)
 
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_RECT)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_RECT, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 0))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_RECT, 1u)
+        let stride = sizeof<RectInstance>
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_RECT 4 stride 0 1u
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_COLOR 4 stride (4 * sizeof<float32>) 1u
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_UV 4 stride (8 * sizeof<float32>) 1u
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_RAD 4 stride (12 * sizeof<float32>) 1u
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_BORDER 4 stride (16 * sizeof<float32>) 1u
+        setupFloatVertexAttributeD VTX_ATTR_QUAD_TEX 1 stride (20 * sizeof<float32>) 1u
 
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_COLOR)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_COLOR, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 4 * sizeof<float32>))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_COLOR, 1u)
+        let textProgram = setupTextProgram ()
 
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_UV)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_UV, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 8 * sizeof<float32>))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_UV, 1u)
+        let textVAO =
+            OpenGl.GenVertexArray()
+                .Bind()
+        
+        let textVBO =
+            OpenGl.GenBuffer()
+                .Bind(GlBindTarget.ArrayBuffer)
+        
+        let textStride = sizeof<GlyphVtx>
+        setupFloatVertexAttribute VTX_ATTR_GLYPH_POS 2 textStride 0
+        setupFloatVertexAttribute VTX_ATTR_GLYPH_UV 2 textStride (2 * sizeof<float32>)
+        setupFloatVertexAttribute VTX_ATTR_GLYPH_COLOR 4 textStride (4 * sizeof<float32>)
+        setupFloatVertexAttribute VTX_ATTR_GLYPH_TEX 1 textStride (8 * sizeof<float32>)
 
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_RAD)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_RAD, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 12 * sizeof<float32>))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_RAD, 1u)
-
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_BORDER)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_BORDER, 4, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 16 * sizeof<float32>))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_BORDER, 1u)
-
-        OpenGl.EnableVertexAttribArray(VTX_ATTR_QUAD_TEX)
-        OpenGl.VertexAttribute(new GlAttribute(VTX_ATTR_QUAD_TEX, 1, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<RectInstance>, 20 * sizeof<float32>))
-        OpenGl.VertexAttribDivisor(VTX_ATTR_QUAD_TEX, 1u)
+        textProgram.Use()
+        |> uniformi "uTex0" 0
+        |> uniformi "uTex1" 1
+        |> uniformi "uTex2" 2
+        |> uniformi "uTex3" 3
+        |> ignore
 
         {
             QuadProgram = quadProgram
+            TextProgram = textProgram
             QuadVAO = quadVAO
             QuadVBO = quadVBO
             QuadInstanceVBO = quadInstanceVBO
+            TextVAO = textVAO
+            TextVBO = textVBO
             ImageTextures = Map.empty
         }
     
@@ -356,7 +458,9 @@ module Renderer =
             DrawCount: int
             Screen: float2
             Images: uint32 list //only 32 available at once, if reach limit then draw
+            Fonts: uint32 list
             Rectangles: RectInstance list
+            Glyphs: GlyphVtx list
         }
     
     let initRenderData width height =
@@ -364,8 +468,51 @@ module Renderer =
             DrawCount = 0
             Screen = f2 width height
             Images = []
+            Fonts = []
             Rectangles = []
+            Glyphs = []
         }
+    
+    let renderText programs renderData =
+        let hasText =
+            renderData.Glyphs
+            |> List.isEmpty
+            |> not
+        
+        match hasText with
+        | false -> renderData
+        | true ->
+            let textProgram =
+                programs
+                    .TextProgram
+                    .Use()
+            
+            renderData.Fonts
+            |> List.iteri (fun i fontId ->
+                OpenGl.ActiveTexture(GlEnum <| OpenGl.GL_TEXTURE0 + (uint32 i))
+                OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, fontId)
+            )
+
+            textProgram
+            |> uniformf2 "uScreen" renderData.Screen
+            |> ignore
+
+            programs.TextVAO.Bind()
+            |> ignore
+
+            programs.TextVBO.Bind(GlBindTarget.ArrayBuffer)
+            |> ignore
+
+            let count =
+                renderData.Glyphs.Length
+            let glyphArray =
+                renderData.Glyphs
+                |> List.rev
+                |> List.toArray
+            OpenGl.BufferData<GlyphVtx>(GlBindTarget.ArrayBuffer, glyphArray, GlBufferUsage.DynamicDraw)
+
+            OpenGl.Draw(GlTopology.Triangles, 6, 0, 0, 0)
+            { renderData with DrawCount = renderData.DrawCount + 1; Fonts = []; Glyphs = [] }
     
     let renderRectangles programs renderData =
         let hasRectangles = 
@@ -465,9 +612,9 @@ module Renderer =
                     // if have accumulated 32 images then render
                     match state'.Images.Length with
                     | c when c = 32 ->
-                        state'
-                        |> renderRectangles programs
-                        //|> renderText
+                        (programs, state')
+                        ||> renderRectangles
+                        |> renderText programs
                     | _ -> state'
                 | Border borderData ->
                     let color = floatColor borderData.Borders.BorderColor
@@ -479,16 +626,16 @@ module Renderer =
                     state
                 | ScissorStart ->
                     let state' = 
-                        state
-                        |> renderRectangles programs
-                        //|> renderText
+                        (programs, state)
+                        ||> renderRectangles
+                        |> renderText programs
                     enableScissor state.Screen cmd.BoundingBox
                     state'
                 | ScissorEnd ->
                     let state' = 
-                        state
-                        |> renderRectangles programs
-                        //|> renderText
+                        (programs, state)
+                        ||> renderRectangles
+                        |> renderText programs
                     disableScissor ()
                     state'
             ) (initRenderData width height)
