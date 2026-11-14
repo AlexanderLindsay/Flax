@@ -43,6 +43,11 @@ module Renderer =
             v1 = 1f;
             texToUse = -1f;
         }
+    
+    type FontInfo =
+        {
+            Size: float32
+        }
 
     type RectInstance =
         struct
@@ -152,6 +157,7 @@ module Renderer =
             TextVAO: GlVertexArray
             TextVBO: GlBuffer
             ImageTextures: Map<ImageId, TextureInfo>
+            FontInfo: Map<string, FontInfo>
         }
     
     let setupQuadProgram () =
@@ -451,6 +457,7 @@ module Renderer =
             TextVAO = textVAO
             TextVBO = textVBO
             ImageTextures = Map.empty
+            FontInfo = Map.empty
         }
     
     type RenderData =
@@ -581,7 +588,25 @@ module Renderer =
             commands
             |> List.fold (fun state cmd ->
                 match cmd.RenderType with
-                | Text textData -> state
+                | Text textData -> 
+                    let color = floatColor textData.TextColor
+
+                    programs.FontInfo
+                    |> Map.tryFind textData.FontId
+                    |> Option.map (fun tex ->
+                        let length = textData.Text.Length
+
+                        let scale = 1f
+                        let ascent = scale // pixels above baseline
+
+                        let x = cmd.BoundingBox.X
+                        let y = cmd.BoundingBox.Y + ascent
+                        tex
+
+                    )
+                    |> ignore
+
+                    state
                 | Rectangle rectangeData ->
                     rectangeData.BackgroundColor
                     |> Option.map (fun backgroundColor ->

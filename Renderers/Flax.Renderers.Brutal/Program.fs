@@ -1,10 +1,13 @@
 namespace Flax.Renderers.Brutal
 
 open System
+open System.IO
 open Brutal
 open Brutal.GlfwApi
 open Brutal.OpenGlApi
 open Brutal.Numerics
+open Brutal.SdlApi
+open Brutal.SdlApi.Ttf
 open Wrappers
 open Renderer
 open Flax.FontMeasurement
@@ -16,7 +19,6 @@ open Flax.ColorModule
 
 module BrutalTest =
 
-    
     type Vertex =
         struct
             val Position: float2
@@ -64,6 +66,8 @@ module BrutalTest =
         OpenGl.CreateProgram().Attach(new System.Span<GlShader> [|vertexShader; fragmentShader|]).Link()
 
     let init () =
+        SdlTtf.Init()
+
         let wasAlreadyInit = Glfw.Init ()
         match wasAlreadyInit with
         | true -> ()
@@ -74,6 +78,18 @@ module BrutalTest =
     let run () =
         let width = 1200
         let height = 600
+
+        let fontPath = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf"
+        let font = SdlTtf.OpenFont(fontPath, 32f)
+
+        // let bmpPath = Path.Combine(Path.GetTempPath(), "HelloSdfTtf.bmp")
+
+        let surface = SdlTtf.RenderTextBlended(font, "Test Font Loaded", unativeint 0, new SdlColor ( r = 255uy, g = 255uy, b = 255uy, a = 255uy ))
+
+        // Sdl.PInvoke.SaveBMP(surface, bmpPath) |> ignore
+        Sdl.PInvoke.DestroySurface(surface)
+
+        font.Dispose ()
 
         Glfw.WindowHint(GlfwWindowHint.ContextVersionMajor, 4)
         Glfw.WindowHint(GlfwWindowHint.ContextVersionMinor, 1)
@@ -153,6 +169,10 @@ module BrutalTest =
         programs.QuadProgram.Dispose()
         OpenGl.DeleteVertexArrays(span [|testVertexArray;programs.QuadVAO|])
         OpenGl.DeleteBuffers(span [|testVertexBuffer;programs.QuadVBO;programs.QuadInstanceVBO|])
+    
+    let exit () =
+        SdlTtf.Quit ()
+        Glfw.Terminate()
 
     let start () =
         init ()
@@ -160,7 +180,7 @@ module BrutalTest =
         try
             run ()
         finally
-            Glfw.Terminate();
+            exit ()
 
     [<EntryPoint>]
     let main args =
