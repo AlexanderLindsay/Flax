@@ -37,7 +37,7 @@ module Wrappers =
         let bytes = utf8 name
         program.Uniform(bytes, value)
         program
-    
+
     let colorIntToFloat i =
         float32 i / 255f
 
