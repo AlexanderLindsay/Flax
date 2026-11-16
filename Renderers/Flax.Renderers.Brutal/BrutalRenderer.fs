@@ -9,6 +9,7 @@ open Flax.Helpers
 open Flax.Models
 open Flax.ElementContextModels
 open Flax.Attributes.Models
+open Models
 
 module Renderer =
     
@@ -26,15 +27,6 @@ module Renderer =
     let VTX_ATTR_GLYPH_COLOR = 2u
     let VTX_ATTR_GLYPH_TEX = 3u
 
-    type TextureInfo =
-        {
-            u0: float32;
-            v0: float32;
-            u1: float32;
-            v1: float32;
-            texToUse: float32;
-        }
-    
     let emptyTexture =
         {
             u0 = 0f;
@@ -43,67 +35,7 @@ module Renderer =
             v1 = 1f;
             texToUse = -1f;
         }
-    
-    type FontInfo =
-        {
-            Size: float32
-        }
 
-    type RectInstance =
-        struct
-            // rect
-            val x: float32
-            val y: float32
-            val w: float32
-            val h: float32
-            // color
-            val r: float32
-            val g: float32
-            val b: float32
-            val a: float32
-            // atlas region
-            val u0: float32
-            val v0: float32
-            val u1: float32
-            val v1: float32
-            // corner radius
-            val radiusTL: float32
-            val radiusTR: float32
-            val radiusBL: float32
-            val radiusBR: float32
-            // border widths
-            val borderL: float32
-            val borderR: float32
-            val borderT: float32
-            val borderB: float32
-            // texture atlas to take an image from
-            val texToUse: float32
-            new(x,y,w,h,u0,v0,u1,v1,r,g,b,a,tl,tr,bl,br,left,right,top,bottom,tex) = 
-                { 
-                    x = x;
-                    y = y;
-                    w = w;
-                    h = h;
-                    r = r;
-                    g = g;
-                    b = b;
-                    a = a;
-                    u0 = u0;
-                    v0 = v0;
-                    u1 = u1;
-                    v1 = v1;
-                    radiusTL = tl;
-                    radiusTR = tr;
-                    radiusBL = bl;
-                    radiusBR = br; 
-                    borderL = left;
-                    borderR = right;
-                    borderT = top;
-                    borderB = bottom;
-                    texToUse = tex;
-                }
-        end
-    
     let rect (box: BoundingBox) tex (color: float4) (radii: CornerRadius) =
         new RectInstance (
             box.X, box.Y, box.Width, box.Height,
@@ -133,32 +65,6 @@ module Renderer =
             left, right, top, bottom,
             -1f
             )
-    
-    type GlyphVtx =
-        struct
-            val x: float32
-            val y: float32
-            val u: float32
-            val v: float32
-            val r: float32
-            val g: float32
-            val b: float32
-            val a: float32
-            val atlasTexUnit: float32
-        end
-    
-    type Programs =
-        {
-            QuadProgram: GlProgram
-            TextProgram: GlProgram
-            QuadVAO: GlVertexArray
-            QuadVBO: GlBuffer
-            QuadInstanceVBO: GlBuffer
-            TextVAO: GlVertexArray
-            TextVBO: GlBuffer
-            ImageTextures: Map<ImageId, TextureInfo>
-            FontInfo: Map<string, FontInfo>
-        }
     
     let setupQuadProgram () =
         //shader from clay gles3 renderer | https://github.com/nicbarker/clay/blob/main/renderers/GLES3/clay_renderer_gles3.h#L115
@@ -367,10 +273,10 @@ module Renderer =
                     void main() {
                         int slot = int(vTexSlot + 0.5);
                         float coverage;
-                        if (slot == 0) coverage = texture(uTex0, vUV).r;
-                        if (slot == 1) coverage = texture(uTex1, vUV).r;
-                        if (slot == 2) coverage = texture(uTex2, vUV).r;
-                        if (slot == 3) coverage = texture(uTex3, vUV).r;
+                        if (slot == 0) coverage = texture(uTex0, vUV).a;
+                        if (slot == 1) coverage = texture(uTex1, vUV).a;
+                        if (slot == 2) coverage = texture(uTex2, vUV).a;
+                        if (slot == 3) coverage = texture(uTex3, vUV).a;
                         fragColor = vec4(vColor.rgb, vColor.a * coverage);
                     }
                     """
@@ -389,7 +295,7 @@ module Renderer =
         OpenGl.EnableVertexAttribArray(location)
         OpenGl.VertexAttribute(new GlAttribute(location, count, OpenGl.GL_FLOAT, GlScaling.Float, stride, offset))
 
-    let initializeOpenGl () =
+    let initializeOpenGl fonts =
 
         let quadProgram = setupQuadProgram ()
 
@@ -448,6 +354,12 @@ module Renderer =
         |> uniformi "uTex3" 3
         |> ignore
 
+        let fontTextures = 
+            [1 .. 4]
+            |> List.map (fun _ -> Unchecked.defaultof<GlTexture>)
+            |> List.toArray
+        OpenGl.GenTextures(fontTextures)
+
         {
             QuadProgram = quadProgram
             TextProgram = textProgram
@@ -457,17 +369,8 @@ module Renderer =
             TextVAO = textVAO
             TextVBO = textVBO
             ImageTextures = Map.empty
-            FontInfo = Map.empty
-        }
-    
-    type RenderData =
-        {
-            DrawCount: int
-            Screen: float2
-            Images: uint32 list //only 32 available at once, if reach limit then draw
-            Fonts: uint32 list
-            Rectangles: RectInstance list
-            Glyphs: GlyphVtx list
+            FontInfo = fonts
+            FontTextures = fontTextures
         }
     
     let initRenderData width height =
@@ -476,6 +379,7 @@ module Renderer =
             Screen = f2 width height
             Images = []
             Fonts = []
+            UsedTexureIds = []
             Rectangles = []
             Glyphs = []
         }
@@ -495,6 +399,7 @@ module Renderer =
                     .Use()
             
             renderData.Fonts
+            |> List.rev
             |> List.iteri (fun i fontId ->
                 OpenGl.ActiveTexture(GlEnum <| OpenGl.GL_TEXTURE0 + (uint32 i))
                 OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, fontId)
@@ -510,16 +415,13 @@ module Renderer =
             programs.TextVBO.Bind(GlBindTarget.ArrayBuffer)
             |> ignore
 
-            let count =
-                renderData.Glyphs.Length
             let glyphArray =
                 renderData.Glyphs
-                |> List.rev
                 |> List.toArray
             OpenGl.BufferData<GlyphVtx>(GlBindTarget.ArrayBuffer, glyphArray, GlBufferUsage.DynamicDraw)
 
             OpenGl.Draw(GlTopology.Triangles, 6, 0, 0, 0)
-            { renderData with DrawCount = renderData.DrawCount + 1; Fonts = []; Glyphs = [] }
+            { renderData with DrawCount = renderData.DrawCount + 1; Fonts = []; Glyphs = []; UsedTexureIds = [] }
     
     let renderRectangles programs renderData =
         let hasRectangles = 
@@ -556,9 +458,6 @@ module Renderer =
                 renderData.Rectangles
                 |> List.rev
                 |> List.toArray
-            // use rects = fixed new ReadOnlySpan<RectInstance>(rectArray)
-            // let ptr = NativeInterop.NativePtr.toVoidPtr rects
-            //OpenGl.BufferSubData(OpenGl.GL_ARRAY_BUFFER, 0, nativeint <| count * sizeof<RectInstance>, ptr)
             OpenGl.BufferData<RectInstance>(GlBindTarget.ArrayBuffer, rectArray, GlBufferUsage.DynamicDraw)
 
             OpenGl.Draw(GlTopology.TriangleFan, 4, count, 0,  0)
@@ -593,20 +492,47 @@ module Renderer =
 
                     programs.FontInfo
                     |> Map.tryFind textData.FontId
-                    |> Option.map (fun tex ->
-                        let length = textData.Text.Length
+                    |> Option.bind (fun font ->
+                        programs.FontTextures
+                        |> Array.where (fun tex ->
+                            state.UsedTexureIds
+                            |> List.contains tex.Id
+                            |> not
+                        )
+                        |> Array.tryHead
+                        |> Option.map (fun tex ->
+                            Text.textToTexture font textData.Text tex.Id
+                            let x = cmd.BoundingBox.X
+                            let y = cmd.BoundingBox.Y
+                            let w = cmd.BoundingBox.Width
+                            let h = cmd.BoundingBox.Height
+                            let color = floatColor textData.TextColor
 
-                        let scale = 1f
-                        let ascent = scale // pixels above baseline
+                            let textureIndex =
+                                state.Fonts
+                                |> List.length
+                                |> float32
 
-                        let x = cmd.BoundingBox.X
-                        let y = cmd.BoundingBox.Y + ascent
-                        tex
-
+                            let vertexes =
+                                Text.buildTextGlyphs x y w h color textureIndex
+                            
+                            let state' =
+                                { state with 
+                                    UsedTexureIds = tex.Id :: state.UsedTexureIds
+                                    Fonts = tex.Id :: state.Fonts
+                                    Glyphs = state.Glyphs @ vertexes
+                                }
+                            
+                            let available = programs.FontTextures.Length
+                            match state'.UsedTexureIds.Length with
+                            | f when f = available ->
+                                (programs, state')
+                                ||> renderRectangles
+                                |> renderText programs
+                            | _ -> state'
+                        )
                     )
-                    |> ignore
-
-                    state
+                    |> Option.defaultValue state
                 | Rectangle rectangeData ->
                     rectangeData.BackgroundColor
                     |> Option.map (fun backgroundColor ->
@@ -667,7 +593,7 @@ module Renderer =
         
         lastRenderData
         |> renderRectangles programs
-        //|> renderText
+        |> renderText programs
 
     let buildButtonState current previous =
         match previous with

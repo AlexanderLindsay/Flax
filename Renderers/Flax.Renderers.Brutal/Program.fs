@@ -27,57 +27,6 @@ module BrutalTest =
             new (position, color) =
                 { Position = position; Color = color }
         end
-    
-    type TextVertex =
-        struct
-            val Position: float2
-            val Uv: float2
-
-            new (position, uv) =
-                { Position = position; Uv = uv }
-        end
-    
-    let textProgram () =
-        use vertexShader =
-            OpenGl
-                .CreateShader(GlShaderType.Vertex)
-                .SetSource(
-                    """
-                    #version 410 core
-                    precision mediump float;
-                    layout (location = 0) in vec2 aPos;
-                    layout (location = 1) in vec2 aUV;
-                    uniform vec2 uScreen;
-                    out vec2 vUV;
-                    void main() {
-                        vec2 ndc = (aPos / uScreen) * 2.0 - 1.0;
-                        ndc.y = -ndc.y;
-                        gl_Position = vec4(ndc, 0.0, 1.0);
-                        vUV = aUV;
-                    }
-                    """
-                )
-                .Compile()
-        
-        use fragmentShader =
-            OpenGl
-                .CreateShader(GlShaderType.Fragment)
-                .SetSource(
-                    """
-                    #version 410 core
-                    precision mediump float;
-                    in vec2 vUV;
-                    uniform sampler2D uTex;
-                    out vec4 fragColor;
-                    void main() {
-                        fragColor = texture(uTex, vUV);
-                    }
-                    """
-                )
-                .Compile()
-
-        OpenGl.CreateProgram().Attach(new System.Span<GlShader> [|vertexShader; fragmentShader|]).Link()
-
 
     let testProgram () =
         use vertexShader =
@@ -159,9 +108,13 @@ module BrutalTest =
         OpenGl.Enable(GlCapability.DepthTest)
         OpenGl.ClearColor(f4 0.2f 0.3f 0.3f 1f)
 
+        let fontPath = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf"
+        let font = SdlTtf.OpenFont(fontPath, 12f)
+
         let mutable currentPointerState = buildPointerState window None
         let measureFont = (fun (fontId: FontId) (s: string) ->
-            fontDim 0f 0f
+            let w,h = Text.measureText font s
+            fontDim (float32 w) (float32 h)
         )
         let ec = elementContext width height measureFont currentPointerState
 
@@ -174,36 +127,11 @@ module BrutalTest =
                 attrs.size { Width (fixedSize 100f); Height (fixedSize 100f) }
             ] { }
 
-        let fontPath = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf"
-        let font = SdlTtf.OpenFont(fontPath, 45f)
+        let fontMap = 
+            Map.empty
+            |> Map.add "default" font
 
-        let surfacePtr = SdlTtf.RenderTextBlended(font, "Test Font Loaded", unativeint 0, new SdlColor ( r = 255uy, g = 255uy, b = 255uy, a = 255uy ))
-        let surface = NativePtr.read surfacePtr
-
-        let glTextures = [|Unchecked.defaultof<GlTexture>|]
-        OpenGl.GenTextures(glTextures)
-        OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, glTextures[0].Id)
-
-        OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MIN_FILTER, int OpenGl.GL_LINEAR)
-        OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MAG_FILTER, int OpenGl.GL_LINEAR)
-
-        let convertedPtr = Sdl.PInvoke.ConvertSurface(surfacePtr, SdlPixelFormat.Rgba32)
-        let converted = NativePtr.read convertedPtr
-
-        // let convertedSurfacePtr = Sdl.PInvoke.CreateSurface(surface.w, surface.h, SdlPixelFormat.Rgba32)
-        // Sdl.PInvoke.BlitSurface(surfacePtr, NativePtr.nullPtr, convertedSurfacePtr, NativePtr.nullPtr) |> ignore
-        // let converted = NativePtr.read convertedSurfacePtr
-
-        OpenGl.TexImage2D(OpenGl.GL_TEXTURE_2D, 0, int OpenGl.GL_RGBA,
-            converted.w, converted.h, 0, OpenGl.GL_RGBA, OpenGl.GL_UNSIGNED_BYTE, converted.pixels)
-        // OpenGl.TexImage2D(OpenGl.GL_TEXTURE_2D, 0, int OpenGl.GL_RGBA8,
-        //     surface.w, surface.h, 0, OpenGl.GL_BGRA, OpenGl.GL_UNSIGNED_INT_8_8_8_8_REV, surface.pixels)
-
-        font.Dispose ()
-        Sdl.PInvoke.DestroySurface(surfacePtr)
-        // Sdl.PInvoke.DestroySurface(convertedSurfacePtr)
-
-        let programs = initializeOpenGl ()
+        let programs = initializeOpenGl fontMap
 
         use testProgram = testProgram ()
 
@@ -228,34 +156,13 @@ module BrutalTest =
         OpenGl.EnableVertexAttribArray(0u)
         OpenGl.EnableVertexAttribArray(1u)
 
-        let textProgram = textProgram()
-
-        let textVertexArray = OpenGl.GenVertexArray().Bind()
-        let textVertexBuffer = OpenGl.GenBuffer()
-        textVertexBuffer.Bind(GlBindTarget.ArrayBuffer) |> ignore
-        let tx = 100f
-        let tw= float32 surface.w
-        let ty = 100f
-        let th = float32 surface.h
-        OpenGl.BufferData(GlBindTarget.ArrayBuffer, [|
-            new TextVertex(f2 tx ty, f2 0f 0f)
-            new TextVertex(f2 (tx + tw) ty, f2 1f 0f)
-            new TextVertex(f2 tx (ty + th), f2 0f 1f)
-            new TextVertex(f2 tx (ty + th), f2 0f 1f)
-            new TextVertex(f2 (tx + tw) ty, f2 1f 0f)
-            new TextVertex(f2 (tx + tw) (ty + th), f2 1f 1f)
-        |], GlBufferUsage.StaticDraw)
-
-        OpenGl.VertexAttribute(new GlAttribute(0u, 2, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<TextVertex>, 0))
-        OpenGl.VertexAttribute(new GlAttribute(1u, 2, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<TextVertex>, 2 * sizeof<float32>))
-        OpenGl.EnableVertexAttribArray(0u)
-        OpenGl.EnableVertexAttribArray(1u)
-
         while not window.ShouldClose do
             Glfw.PollEvents()
             OpenGl.Clear(GlClearBit.Color ||| GlClearBit.Depth)
             OpenGl.Disable(GlCapability.DepthTest)
             OpenGl.DepthMask(false)
+
+            //TODO: update mouse and scroll
 
             ui
             |> build ec (0f, 0f) true
@@ -268,22 +175,14 @@ module BrutalTest =
             testVertexArray.Bind() |> ignore
             OpenGl.Draw(GlTopology.Triangles, 6, 1, 0, 0)
 
-            textProgram.Use()
-            |> uniformf2 "uScreen" (f2 (float32 width) (float32 height))
-            |> ignore
-            textVertexArray.Bind() |> ignore
-            OpenGl.ActiveTexture(OpenGl.GL_TEXTURE0)
-            OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, glTextures[0].Id)
-            OpenGl.Draw(GlTopology.Triangles, 6, 1, 0, 0)
-
             window.SwapBuffers();
         
         programs.QuadProgram.Dispose()
+        programs.TextProgram.Dispose()
         testProgram.Dispose()
-        textProgram.Dispose()
-        OpenGl.DeleteVertexArrays(span [|testVertexArray;textVertexArray;programs.QuadVAO|])
-        OpenGl.DeleteBuffers(span [|testVertexBuffer;textVertexBuffer;programs.QuadVBO;programs.QuadInstanceVBO|])
-        OpenGl.DeleteTextures(span glTextures)
+        OpenGl.DeleteVertexArrays(span [|testVertexArray;programs.QuadVAO|])
+        OpenGl.DeleteBuffers(span [|testVertexBuffer;programs.QuadVBO;programs.QuadInstanceVBO|])
+        OpenGl.DeleteTextures(span programs.FontTextures)
     
     let exit () =
         SdlTtf.Quit ()
