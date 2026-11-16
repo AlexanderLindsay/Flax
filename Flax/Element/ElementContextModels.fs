@@ -95,6 +95,7 @@ type ElementContextMessage
     = OpenElement of ContainerElementConfig
     | CloseElement
     | SetPointerState of PointerState
+    | UpdatePointerState of ImmediatePointerState
     | GetPointerState of AsyncReplyChannel<PointerState>
     | UpdateMouseScroll of MouseScrollData
     | SetScrollOffset of ElementId * Vector2
@@ -105,6 +106,15 @@ type ElementContextMessage
     | InitRoot of bool
     | DebugUpdate of DebugMessage
     | SetDimensions of Width:int*Height:int
+and ImmediatePointerState =
+    {
+        Position: Vector2;
+        LeftButtonState: ImmediatePointerButtonState;
+        RightButtonState: ImmediatePointerButtonState;
+    }
+and ImmediatePointerButtonState
+    = CurrentlyPressed
+    | CurrentlyReleased
 and DebugMessage
     = SelectElement of ElementId
     | Deselect

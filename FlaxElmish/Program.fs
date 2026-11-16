@@ -1,26 +1,16 @@
 ﻿module FlaxElmish.Program
 
+open System.Numerics
 open Elmish
 open Raylib_cs
 open Flax.Renderers.Raylib
-open Flax.Attributes.Models
 open Flax.Attributes.Setup
 open Flax.ColorModule
 open Flax.ElementBuilder
-open Flax.ElementContext
+open Flax.ElementContextModels
 open Flax.FontMeasurement
-
-type FlaxElmishItem =
-    | ViewItem of FlaxElmishView
-    | UpdateItem of FlaxElmishUpdate
-and FlaxElmishView =
-    | Element of Node
-    | DebugElement of Node
-and FlaxElmishUpdate =
-    {
-        Check: unit -> bool
-        Update: unit -> unit
-    }
+open Linen.Models
+open Linen.Funcs
 
 type Model =
     {
@@ -33,78 +23,15 @@ type Msg =
     | ToggleShowDebug
     | Quit
 
-type FlaxElmishState =
-    {
-        Views: FlaxElmishView list
-        Updates: FlaxElmishUpdate list
-        ShowDebug: bool
-    }
-type FlaxElmishMessage
-    = SetViewInfo of FlaxElmishView list
-    | SetUpdateInfo of FlaxElmishUpdate list
-    | GetViews of AsyncReplyChannel<FlaxElmishView list>
-    | GetUpdates of AsyncReplyChannel<FlaxElmishUpdate list>
-    | GetShowDebug of AsyncReplyChannel<bool>
-
-type FlaxElmishAgent () =
-    static let initFlaxElmish () =
-        {
-            Views = []
-            Updates = []
-            ShowDebug = false
-        }
-
-    static let updateFlaxElmish state msg =
-        match msg with
-        | SetViewInfo views -> 
-            { state with Views = views }
-        | SetUpdateInfo updates ->
-            { state with Updates = updates }
-        | GetViews channel ->
-            channel.Reply state.Views
-            state
-        | GetUpdates channel ->
-            channel.Reply state.Updates
-            state
-        | GetShowDebug channel ->
-            channel.Reply state.ShowDebug
-            state
-
-    let agent = MailboxProcessor.Start(fun inbox ->
-
-        let rec messageLoop state = async {
-            let! msg = inbox.Receive()
-
-            let state' = updateFlaxElmish state msg
-
-            return! messageLoop state'
-        }
-
-        initFlaxElmish ()
-        |> messageLoop 
-    )
-
-    member _.SetViews views = 
-        agent.Post <| SetViewInfo views
-
-    member _.SetUpdates updates = 
-        agent.Post <| SetUpdateInfo updates
-    
-    member _.GetViews () =
-        agent.PostAndReply ((fun channel -> GetViews channel), -1)
-
-    member _.GetUpdates () =
-        agent.PostAndReply ((fun channel -> GetUpdates channel), -1)
-    
-    member _.GetShowDebug () =
-        agent.PostAndReply ((fun channel -> GetShowDebug channel), -1)
-
-let setupFlax width height =
+let setupFontStore () =
     let defaultFont = bundleFont (Raylib.GetFontDefault()) 10f 1f
     let storedFonts = 
         buildFontStore defaultFont
         |> storeFont "default" defaultFont
     
+    storedFonts
+
+let setupImageStore () =
     let defaultImage = Raylib.LoadTexture("./images/purple checkers board.png")
     let birdImage = Raylib.LoadTexture("./images/bird.png")
     let storedImages =
@@ -112,16 +39,17 @@ let setupFlax width height =
         |> bundleImage
         |> buildImageStore
         |> storeImage "bird" (bundleImage birdImage)
+    
+    storedImages
 
-    let currentPointerState = buildPointerState None
+let setupMeasureFont fontStore =
 
-    let ec = ElementContext ((fun fontId s -> 
-        let font = getFont fontId storedFonts
+    let measureFont fontId (s: string) =
+        let font = getFont fontId fontStore
         let dim = Raylib.MeasureTextEx(font.Font, s, font.Size, font.Spacing)
         fontDim dim.X dim.Y
-    ), currentPointerState, float32 width, float32 height)
-
-    ec, storedFonts, storedImages
+    
+    measureFont
 
 let setupRaylib width height (title: string) =
     Raylib.InitWindow (width, height, title)
@@ -140,20 +68,20 @@ let update msg (model: Model) =
 
 let onKeyPress key dispatch =
     {
-        Check = (fun () ->
+        Listen = (fun () ->
             Raylib.IsKeyPressed key
             |> fromCBool
         )
-        Update = (fun () ->
+        OnRespond = (fun () ->
             dispatch ()
         )
     }
-    |> UpdateItem
+    |> InputListener
 
 let show (model: Model) element =
     match model.ShowDebug with
-    | false -> ViewItem <| Element element
-    | true -> ViewItem <| DebugElement element
+    | false -> Viewable <| Element element
+    | true -> Viewable <| DebugElement element
 
 let view model (dispatch: Dispatch<Msg>) =
     let flaxElements =
@@ -172,41 +100,60 @@ let view model (dispatch: Dispatch<Msg>) =
         onKeyPress KeyboardKey.Escape (fun () -> dispatch Quit)
     ]
 
-let loop (fea: FlaxElmishAgent) updateMouse render =
+let getImmediatePointerState () =
+    let posVec = Raylib.GetMousePosition()
+    let position = new Vector2(posVec.X, posVec.Y)
+
+    let isLeftDown = 
+        Raylib.IsMouseButtonDown(Raylib_cs.MouseButton.Left)
+        |> fromCBool
+    let isRightDown = 
+        Raylib.IsMouseButtonDown(Raylib_cs.MouseButton.Right)
+        |> fromCBool
+
+    let isDownToState isDown = if isDown then CurrentlyPressed else CurrentlyReleased
+    let leftState =
+        isDownToState isLeftDown
+    let rightState =
+        isDownToState isRightDown
+    
+    {
+        Position = position;
+        LeftButtonState = leftState;
+        RightButtonState = rightState;
+    }
+
+let getScrollState () =
+    let mouseWheelDelta = Raylib.GetMouseWheelMoveV();
+    let deltaTime = Raylib.GetFrameTime()
+
+    {
+        WheelDelta = mouseWheelDelta
+        TimeDelta = deltaTime
+    }
+
+let loop linen=
     let mutable shouldLoop = true
 
     while shouldLoop do
-        Raylib.BeginDrawing ()
-        Raylib.ClearBackground (Color.White)
-
-        updateMouse ()
-
-        fea.GetUpdates()
-        |> List.iter (fun update ->
-            if update.Check () then update.Update ()
-        )
-
         let shouldClose =
             Raylib.WindowShouldClose ()
             |> fromCBool
         
         match shouldClose with
-        | false -> ()
         | true ->
             shouldLoop <- false
+        | false ->
+            let mouse = getImmediatePointerState ()
+            let scroll = getScrollState ()
+            linenUpdate linen mouse scroll
 
-        fea.GetViews ()
-        |> List.iter (fun v -> 
-            match v with
-            | Element e ->
-                e
-                |> render (0f, 0f) false
-            | DebugElement e ->
-                e
-                |> render (0f, 0f) true
-        )
+            Raylib.BeginDrawing ()
+            Raylib.ClearBackground (Color.White)
 
-        Raylib.EndDrawing ()
+            linenDraw linen
+
+            Raylib.EndDrawing ()
 
 let unloadImages images =
     images.DefaultValue :: List.ofSeq images.Values.Values
@@ -217,6 +164,10 @@ let unloadImages images =
 let exit () =
     Raylib.CloseWindow ()
 
+let renderFlaxCommands fonts images commands =
+    commands
+    |> List.iter (renderFlax fonts images)
+
 [<EntryPoint>]
 let main args =
     let width = 1000
@@ -225,45 +176,21 @@ let main args =
 
     setupRaylib width height title
 
-    let fea = new FlaxElmishAgent ()
+    let fonts = setupFontStore ()
+    let images = setupImageStore ()
+    let measureFont = setupMeasureFont fonts
 
-    let ec, fonts, images = setupFlax width height
+    let pointerState = getImmediatePointerState ()
 
     let onExit _ =
         unloadImages images
         exit ()
 
     let program = Program.mkProgram init update view
-    program
-    |> Program.withSetState (fun model dispatch ->
-        let viewResults = (Program.view program) model dispatch
+    let linen = 
+        program
+        |> Program.withTermination (function | Quit -> true | _ -> false) onExit
+        |> weave width height pointerState measureFont (renderFlaxCommands fonts images)
 
-        let views, updates =
-            viewResults
-            |> List.fold (fun (v,u) vr ->
-                match vr with
-                | ViewItem vi -> (vi::v, u)
-                | UpdateItem ui -> (v, ui :: u)
-            ) ([],[])
-
-        fea.SetViews views
-        fea.SetUpdates updates
-    )
-    |> Program.withTermination (function | Quit -> true | _ -> false) onExit
-    |> Program.run
-
-    let render loc debug node =
-        node
-        |> build ec loc debug
-        |> List.iter (renderFlax fonts images)
-    
-    let updateMouse () =
-        let previousPointerState = 
-            //TODO: move all the pointer state updates into the EC (?)
-            ec.GetPointerState ()
-            |> Some
-        let currentPointerState = buildPointerState previousPointerState
-        ec.SetPointerState currentPointerState
-
-    loop fea updateMouse render
+    loop linen
     0
