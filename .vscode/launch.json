@@ -11,6 +11,16 @@
             "console": "internalConsole"
         },
         {
+            "name": "Run FlaxElmish",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "Build-FlaxElmish",
+            "program": "${workspaceFolder}/FlaxElmish/bin/Debug/net10.0/FlaxElmish.dll",
+            "cwd":"${workspaceFolder}/FlaxElmish/bin/Debug/net10.0/",
+            "stopAtEntry": false,
+            "console": "internalConsole"
+        },
+        {
             "name": "Run Brutal",
             "type": "coreclr",
             "request": "launch",

@@ -7,4 +7,5 @@
   </Folder>
   <Project Path="Flax.Test/Flax.Test.fsproj" />
   <Project Path="Flax/Flax.fsproj" />
+  <Project Path="FlaxElmish/FlaxElmish.fsproj" />
 </Solution>

@@ -293,7 +293,7 @@ let buildButtonState current previous =
         | (false, ReleasedThisFrame) -> Released
         | (false, Released) -> Released
 
-let buildPointerState previous =
+let buildPointerState (previous: PointerState option) : PointerState =
     let posVec = Raylib.GetMousePosition()
     let position = new Vector2(posVec.X, posVec.Y)
 

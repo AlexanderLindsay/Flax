@@ -670,7 +670,7 @@ let handleDebugMessage message (state: ElementContextState)  =
     let debugState = updateDebugModel message state.DebugState
     { state with DebugState = debugState }
 
-let handleMouseState pointerState previousPointerState tree layout =
+let handleMouseState (pointerState: PointerState) (previousPointerState: PointerState) tree layout =
     layout
     |> List.where (fun rc ->
         match rc.RenderType with
@@ -782,6 +782,24 @@ let setScrollOffset elementId offset state =
 
     { state with ScrollOffsets = scrollOffsets }
 
+let updateButtonState current previous =
+    match current, previous with
+    | CurrentlyReleased, ReleasedThisFrame -> Released
+    | CurrentlyReleased, Released -> Released
+    | CurrentlyReleased, Pressed -> ReleasedThisFrame
+    | CurrentlyReleased, PressedThisFrame -> ReleasedThisFrame
+    | CurrentlyPressed, PressedThisFrame -> Pressed
+    | CurrentlyPressed, Pressed -> Pressed
+    | CurrentlyPressed, Released -> PressedThisFrame
+    | CurrentlyPressed, ReleasedThisFrame -> PressedThisFrame
+
+let updatePointerState immediate (previous: PointerState) =
+    { previous with
+        Position = immediate.Position
+        LeftButtonState = updateButtonState immediate.LeftButtonState previous.LeftButtonState
+        RightButtonState = updateButtonState immediate.RightButtonState previous.RightButtonState
+    }
+
 type ElementContext (measureFont, pointerState, width, height, options) =
 
     static let initElementContext measureFont pointerState width height options=
@@ -820,6 +838,12 @@ type ElementContext (measureFont, pointerState, width, height, options) =
             { state with Width = width; Height = height }
         | SetPointerState ps ->
             { state with PointerState = ps; PreviousPointerState = state.PointerState }
+        | UpdatePointerState ips ->
+            let currentPointerState = updatePointerState ips state.PointerState
+            { state with PointerState = currentPointerState; PreviousPointerState = state.PointerState }
+        | GetPointerState channel ->
+            channel.Reply state.PointerState
+            state
         | UpdateMouseScroll sd ->
             state
             |> updateMouseScrollStates sd
@@ -925,6 +949,12 @@ type ElementContext (measureFont, pointerState, width, height, options) =
     
     member _.SetPointerState pointerState =
         agent.Post <| SetPointerState pointerState
+
+    member _.UpdatePointerState pointerState =
+        agent.Post <| UpdatePointerState pointerState
+
+    member _.GetPointerState () =
+        agent.PostAndReply ((fun channel -> GetPointerState channel), -1)
 
     member _.UpdateMouseScroll (delta: System.Numerics.Vector2) deltaTime =
         if delta.X <> 0f || delta.Y <> 0f then
