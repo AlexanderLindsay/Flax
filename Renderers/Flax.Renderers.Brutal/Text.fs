@@ -22,7 +22,7 @@ module Text =
         if measured then (measuredWidth, measuredHeight) else (0, 0)
     
     let textToTexture font text textureId =
-        OpenGl.ActiveTexture(OpenGl.GL_TEXTURE_2D)
+        // OpenGl.ActiveTexture(OpenGl.GL_TEXTURE31)
         OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, textureId)
 
         OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MIN_FILTER, int OpenGl.GL_LINEAR)

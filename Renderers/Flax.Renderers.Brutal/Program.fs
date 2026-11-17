@@ -1,17 +1,17 @@
 namespace Flax.Renderers.Brutal
 
 open System
-open Microsoft.FSharp.NativeInterop
 open Brutal
 open Brutal.GlfwApi
 open Brutal.OpenGlApi
 open Brutal.Numerics
-open Brutal.SdlApi
 open Brutal.SdlApi.Ttf
 open Wrappers
 open Renderer
+open Flax.Helpers
 open Flax.FontMeasurement
 open Flax.ElementContext
+open Flax.ElementContextModels
 open Flax.ElementBuilder
 open Flax.Attributes.Setup
 open Flax.Attributes.Models
@@ -101,6 +101,11 @@ module BrutalTest =
             if key = GlfwKey.Escape then handle.ShouldClose <- true
         ))
 
+        let mutable scrollDelta = vec 0f 0f
+        window.add_OnScroll (GlfwScrollCallback (fun handle value ->
+            scrollDelta <- vec (float32 value.X) (float32 value.Y)
+        ))
+
         OpenGl.Viewport(0, 0, width, height)
         OpenGl.Enable(GlCapability.Blend)
         OpenGl.BlendFunc(OpenGl.GL_SRC_ALPHA, OpenGl.GL_ONE_MINUS_SRC_ALPHA)
@@ -156,13 +161,31 @@ module BrutalTest =
         OpenGl.EnableVertexAttribArray(0u)
         OpenGl.EnableVertexAttribArray(1u)
 
+        let mutable previousTime = Glfw.Time
+
         while not window.ShouldClose do
             Glfw.PollEvents()
             OpenGl.Clear(GlClearBit.Color ||| GlClearBit.Depth)
             OpenGl.Disable(GlCapability.DepthTest)
             OpenGl.DepthMask(false)
 
+            let now = Glfw.Time
+            let timeDelta = now - previousTime
+            previousTime <- now
+
             //TODO: update mouse and scroll
+            let leftButton = window.GetMouseButton (GlfwMouseButton.Left)
+            let rightButton = window.GetMouseButton (GlfwMouseButton.Right)
+            let pointerState : ImmediatePointerState =
+                {
+                    Position = vec (float32 window.CursorX) (float32 window.CursorY)
+                    LeftButtonState = if leftButton = GlfwButtonAction.Press then CurrentlyPressed else CurrentlyReleased;
+                    RightButtonState = if rightButton = GlfwButtonAction.Press then CurrentlyPressed else CurrentlyReleased;
+                }
+            ec.UpdatePointerState pointerState
+
+            ec.UpdateMouseScroll scrollDelta (float32 timeDelta)
+            scrollDelta <- vec 0f 0f
 
             ui
             |> build ec (0f, 0f) true
@@ -183,6 +206,12 @@ module BrutalTest =
         OpenGl.DeleteVertexArrays(span [|testVertexArray;programs.QuadVAO|])
         OpenGl.DeleteBuffers(span [|testVertexBuffer;programs.QuadVBO;programs.QuadInstanceVBO|])
         OpenGl.DeleteTextures(span programs.FontTextures)
+        programs.FontInfo
+        |> Map.toList
+        |> List.iter (fun p ->
+            let _, f = p
+            f.Dispose()
+        )
     
     let exit () =
         SdlTtf.Quit ()

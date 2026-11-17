@@ -73,36 +73,36 @@ module Renderer =
                 .CreateShader(GlShaderType.Vertex)
                 .SetSource(
                     """
-                        #version 410 core
-                        precision mediump float;
-                        layout(location = 0) in vec2 aPos;    // unit quad (0..1)
-                        layout(location = 1) in vec4 aRect;   // x,y,w,h (pixels)
-                        layout(location = 2) in vec4 aColor;  // rgba
-                        layout(location = 3) in vec4 aUV;     // u0,v0,u1,v1
-                        layout(location = 4) in vec4 aCornerRadii;
-                        layout(location = 5) in vec4 aBorderWidths;
-                        layout(location = 6) in float aTexSlot;
-                        uniform vec2 uScreen; // screen size in pizels
-                        out vec2 vPos;
-                        out vec4 vRect;
-                        out vec4 vColor;
-                        out vec2 vUV;
-                        out vec4 vCornerRadii;
-                        out vec4 vBorderWidths;
-                        out float vTexSlot;
-                        void main() {
-                            vec2 pos = vec2(aPos.x * aRect.z + aRect.x, aPos.y * aRect.w + aRect.y);
-                            vec2 ndc = pos / uScreen * 2.0 - 1.0; // ndc.y increases up; pos y increases down (we will invert)
-                            ndc.y = -ndc.y;
-                            gl_Position = vec4(ndc, 0.0, 1.0);
-                            vPos = aPos;
-                            vRect = aRect;
-                            vColor = aColor;
-                            vUV = mix(aUV.xy, aUV.zw, aPos);
-                            vCornerRadii = aCornerRadii;
-                            vBorderWidths = aBorderWidths;
-                            vTexSlot = aTexSlot;
-                        }
+                    #version 420 core
+                    precision mediump float;
+                    layout(location = 0) in vec2 aPos;    // unit quad (0..1)
+                    layout(location = 1) in vec4 aRect;   // x,y,w,h (pixels)
+                    layout(location = 2) in vec4 aColor;  // rgba
+                    layout(location = 3) in vec4 aUV;     // u0,v0,u1,v1
+                    layout(location = 4) in vec4 aCornerRadii;
+                    layout(location = 5) in vec4 aBorderWidths;
+                    layout(location = 6) in float aTexSlot;
+                    uniform vec2 uScreen; // screen size in pizels
+                    out vec2 vPos;
+                    out vec4 vRect;
+                    out vec4 vColor;
+                    out vec2 vUV;
+                    out vec4 vCornerRadii;
+                    out vec4 vBorderWidths;
+                    out float vTexSlot;
+                    void main() {
+                        vec2 pos = vec2(aPos.x * aRect.z + aRect.x, aPos.y * aRect.w + aRect.y);
+                        vec2 ndc = pos / uScreen * 2.0 - 1.0; // ndc.y increases up; pos y increases down (we will invert)
+                        ndc.y = -ndc.y;
+                        gl_Position = vec4(ndc, 0.0, 1.0);
+                        vPos = aPos;
+                        vRect = aRect;
+                        vColor = aColor;
+                        vUV = mix(aUV.xy, aUV.zw, aPos);
+                        vCornerRadii = aCornerRadii;
+                        vBorderWidths = aBorderWidths;
+                        vTexSlot = aTexSlot;
+                    }
                     """
                 )
                 .Compile();
@@ -113,112 +113,112 @@ module Renderer =
                 .CreateShader(GlShaderType.Fragment)
                 .SetSource(
                     """
-                        #version 410 core
-                        precision mediump float;
-                        in vec2 vPos;
-                        in vec4 vRect;
-                        in vec4 vColor;
-                        in vec2 vUV;
-                        in vec4 vCornerRadii;
-                        in vec4 vBorderWidths;
-                        in float vTexSlot;
-                        uniform sampler2D uTex0;
-                        uniform sampler2D uTex1;
-                        uniform sampler2D uTex2;
-                        uniform sampler2D uTex3;
-                        out vec4 frag;
-                        void main() {
-                            // Pixel coordinates in pixel space
-                            vec2 pix = vRect.xy + vPos * vRect.zw;
-                            float x0 = vRect.x;
-                            float y0 = vRect.y;
-                            float w  = vRect.z;
-                            float h  = vRect.w;
-                            // Local position inside the rectangle (0..w, 0..h)
-                            vec2 local = pix - vec2(x0, y0);
-                            // Original corner radii
-                            float tl = vCornerRadii.x;
-                            float tr = vCornerRadii.y;
-                            float bl = vCornerRadii.z;
-                            float br = vCornerRadii.w;
-                            // Border thicknesses
-                            float L = vBorderWidths.x;
-                            float R = vBorderWidths.y;
-                            float T = vBorderWidths.z;
-                            float B = vBorderWidths.w;
-                            bool BORDERS_ARE_INSET = true; // hardcoded as true
-                            bool hasBorder = (L > 0.0 || R > 0.0 || T > 0.0 || B > 0.0);
-                            float outerAlpha = 1.0;
-                            // If it is not a border fragment but a rect or image, then it only has outer borders which are provided
-                            // Otherwise the outer border is increased, but the provided border is the inner border
-                            // Better to not increase the rounding radius when it is smaller than the border thickness
-                            float outer_tl;
-                            float outer_tr;
-                            float outer_bl;
-                            float outer_br;
-                            if (BORDERS_ARE_INSET) {
-                                // Actual behavior
-                                outer_tl = tl;
-                                outer_tr = tr;
-                                outer_bl = bl;
-                                outer_br = br;
-                                tl = (tl > min(T, L)) ? tl - min(T, L) : tl;
-                                tr = (tr > min(T, R)) ? tr - min(T, R) : tr;
-                                bl = (bl > min(B, L)) ? bl - min(B, L) : bl;
-                                br = (br > min(B, R)) ? br - min(B, R) : br;
-                            } else {
-                                // hypothetical behavior - since inset borders is currently hardcoded as true
-                                outer_tl = (tl > min(T, L)) ? tl + min(T, L) : tl;
-                                outer_tr = (tr > min(T, R)) ? tr + min(T, R) : tr;
-                                outer_bl = (bl > min(B, L)) ? bl + min(B, L) : bl;
-                                outer_br = (br > min(B, R)) ? br + min(B, R) : br;
-                            }
-                            if (outer_tl > 0.0 && local.x < outer_tl && local.y < outer_tl)
-                                outerAlpha = step(length(local - vec2(outer_tl, outer_tl)), outer_tl);
-                            if (outer_tr > 0.0 && local.x > w - outer_tr && local.y < outer_tr)
-                                outerAlpha *= step(length(local - vec2(w - outer_tr, outer_tr)), outer_tr);
-                            if (outer_bl > 0.0 && local.x < outer_bl && local.y > h - outer_bl)
-                                outerAlpha *= step(length(local - vec2(outer_bl, h - outer_bl)), outer_bl);
-                            if (outer_br > 0.0 && local.x > w - outer_br && local.y < h - outer_br)
-                                outerAlpha *= step(length(local - vec2(w - outer_br, h - outer_br)), outer_br);
-                            if (outerAlpha < 0.5)
-                                discard;
-                            // ---------- Border logic ------------
-                            if (hasBorder) {
-                                float iw = w - L - R;
-                                float ih = h - T - B;
-                                vec2 innerLocal = local - vec2(L, T);
-                                // Check if pixel is inside inner rounded rect
-                                bool insideInner = true;
-                                // Top Left
-                                if (tl > 0.0 && innerLocal.x < tl && innerLocal.y < tl)
-                                    insideInner = (length(innerLocal - vec2(tl, tl)) <= tl);
-                                // Top Right
-                                if (tr > 0.0 && innerLocal.x < iw - tr && innerLocal.y < tr)
-                                    insideInner = insideInner && (length(innerLocal - vec2(iw - tr, tr)) <= tr);
-                                // Bottom Left
-                                if (bl > 0.0 && innerLocal.x < bl && innerLocal.y < ih - bl)
-                                    insideInner = insideInner && (length(innerLocal - vec2(bl, ih - bl)) <= bl);
-                                // Bottom Right
-                                if (br > 0.0 && innerLocal.x < iw - br && innerLocal.y < ih - br)
-                                    insideInner = insideInner && (length(innerLocal - vec2(iw - br, ih - br)) <= br);
-                                // Discard pixels inside inner rounded rect
-                                if (insideInner && innerLocal.x >= 0.0 && innerLocal.x <= iw && innerLocal.y >= 0.0 && innerLocal.y <= ih)
-                                    discard;
-                                frag = vColor;
-                                return;
-                            }
-                            // ---------- Non-border rectangle or image ------------
-                            if (vTexSlot < 0.0) {
-                                frag = vColor;
-                            } else {
-                                int slot = int(vTexSlot + 0.5);
-                                if (slot == 0) frag = texture(uTex0, vUV);
-                                if (slot == 1) frag = texture(uTex1, vUV);
-                                if (slot == 2) frag = texture(uTex2, vUV);
-                                if (slot == 3) frag = texture(uTex3, vUV);
-                            }
+                    #version 420 core
+                    precision mediump float;
+                    in vec2 vPos;
+                    in vec4 vRect;
+                    in vec4 vColor;
+                    in vec2 vUV;
+                    in vec4 vCornerRadii;
+                    in vec4 vBorderWidths;
+                    in float vTexSlot;
+                    layout(binding = 0) uniform sampler2D uTex0;
+                    layout(binding = 1) uniform sampler2D uTex1;
+                    layout(binding = 2) uniform sampler2D uTex2;
+                    layout(binding = 3) uniform sampler2D uTex3;
+                    out vec4 frag;
+                    void main() {
+                        // Pixel coordinates in pixel space
+                        vec2 pix = vRect.xy + vPos * vRect.zw;
+                        float x0 = vRect.x;
+                        float y0 = vRect.y;
+                        float w  = vRect.z;
+                        float h  = vRect.w;
+                        // Local position inside the rectangle (0..w, 0..h)
+                        vec2 local = pix - vec2(x0, y0);
+                        // Original corner radii
+                        float tl = vCornerRadii.x;
+                        float tr = vCornerRadii.y;
+                        float bl = vCornerRadii.z;
+                        float br = vCornerRadii.w;
+                        // Border thicknesses
+                        float L = vBorderWidths.x;
+                        float R = vBorderWidths.y;
+                        float T = vBorderWidths.z;
+                        float B = vBorderWidths.w;
+                        bool BORDERS_ARE_INSET = true; // hardcoded as true
+                        bool hasBorder = (L > 0.0 || R > 0.0 || T > 0.0 || B > 0.0);
+                        float outerAlpha = 1.0;
+                        // If it is not a border fragment but a rect or image, then it only has outer borders which are provided
+                        // Otherwise the outer border is increased, but the provided border is the inner border
+                        // Better to not increase the rounding radius when it is smaller than the border thickness
+                        float outer_tl;
+                        float outer_tr;
+                        float outer_bl;
+                        float outer_br;
+                        if (BORDERS_ARE_INSET) {
+                            // Actual behavior
+                            outer_tl = tl;
+                            outer_tr = tr;
+                            outer_bl = bl;
+                            outer_br = br;
+                            tl = (tl > min(T, L)) ? tl - min(T, L) : tl;
+                            tr = (tr > min(T, R)) ? tr - min(T, R) : tr;
+                            bl = (bl > min(B, L)) ? bl - min(B, L) : bl;
+                            br = (br > min(B, R)) ? br - min(B, R) : br;
+                        } else {
+                            // hypothetical behavior - since inset borders is currently hardcoded as true
+                            outer_tl = (tl > min(T, L)) ? tl + min(T, L) : tl;
+                            outer_tr = (tr > min(T, R)) ? tr + min(T, R) : tr;
+                            outer_bl = (bl > min(B, L)) ? bl + min(B, L) : bl;
+                            outer_br = (br > min(B, R)) ? br + min(B, R) : br;
                         }
+                        if (outer_tl > 0.0 && local.x < outer_tl && local.y < outer_tl)
+                            outerAlpha = step(length(local - vec2(outer_tl, outer_tl)), outer_tl);
+                        if (outer_tr > 0.0 && local.x > w - outer_tr && local.y < outer_tr)
+                            outerAlpha *= step(length(local - vec2(w - outer_tr, outer_tr)), outer_tr);
+                        if (outer_bl > 0.0 && local.x < outer_bl && local.y > h - outer_bl)
+                            outerAlpha *= step(length(local - vec2(outer_bl, h - outer_bl)), outer_bl);
+                        if (outer_br > 0.0 && local.x > w - outer_br && local.y > h - outer_br)
+                            outerAlpha *= step(length(local - vec2(w - outer_br, h - outer_br)), outer_br);
+                        if (outerAlpha < 0.5)
+                            discard;
+                        // ---------- Border logic ------------
+                        if (hasBorder) {
+                            float iw = w - L - R;
+                            float ih = h - T - B;
+                            vec2 innerLocal = local - vec2(L, T);
+                            // Check if pixel is inside inner rounded rect
+                            bool insideInner = true;
+                            // Top Left
+                            if (tl > 0.0 && innerLocal.x < tl && innerLocal.y < tl)
+                                insideInner = (length(innerLocal - vec2(tl, tl)) <= tl);
+                            // Top Right
+                            if (tr > 0.0 && innerLocal.x > iw - tr && innerLocal.y < tr)
+                                insideInner = insideInner && (length(innerLocal - vec2(iw - tr, tr)) <= tr);
+                            // Bottom Left
+                            if (bl > 0.0 && innerLocal.x < bl && innerLocal.y > ih - bl)
+                                insideInner = insideInner && (length(innerLocal - vec2(bl, ih - bl)) <= bl);
+                            // Bottom Right
+                            if (br > 0.0 && innerLocal.x > iw - br && innerLocal.y > ih - br)
+                                insideInner = insideInner && (length(innerLocal - vec2(iw - br, ih - br)) <= br);
+                            // Discard pixels inside inner rounded rect
+                            if (insideInner && innerLocal.x >= 0.0 && innerLocal.x <= iw && innerLocal.y >= 0.0 && innerLocal.y <= ih)
+                                discard;
+                            frag = vColor;
+                            return;
+                        }
+                        // ---------- Non-border rectangle or image ------------
+                        if (vTexSlot < 0.0) {
+                            frag = vColor;
+                        } else {
+                            int slot = int(vTexSlot + 0.5);
+                            if (slot == 0) frag = texture(uTex0, vUV);
+                            if (slot == 1) frag = texture(uTex1, vUV);
+                            if (slot == 2) frag = texture(uTex2, vUV);
+                            if (slot == 3) frag = texture(uTex3, vUV);
+                        }
+                    }
                     """
                 )
                 .Compile();
@@ -233,7 +233,7 @@ module Renderer =
                 .CreateShader(GlShaderType.Vertex)
                 .SetSource(
                     """
-                    #version 410 core
+                    #version 420 core
                     precision mediump float;
                     layout(location = 0) in vec2 aPos;
                     layout(location = 1) in vec2 aUV;
@@ -260,15 +260,15 @@ module Renderer =
                 .CreateShader(GlShaderType.Fragment)
                 .SetSource(
                     """
-                    #version 410 core
+                    #version 420 core
                     precision mediump float;
                     in vec2 vUV;
                     in vec4 vColor;
                     in float vTexSlot;
-                    uniform sampler2D uTex0;
-                    uniform sampler2D uTex1;
-                    uniform sampler2D uTex2;
-                    uniform sampler2D uTex3;
+                    layout(binding = 0) uniform sampler2D uTex0;
+                    layout(binding = 1) uniform sampler2D uTex1;
+                    layout(binding = 2) uniform sampler2D uTex2;
+                    layout(binding = 3) uniform sampler2D uTex3;
                     out vec4 fragColor;
                     void main() {
                         int slot = int(vTexSlot + 0.5);
@@ -300,10 +300,6 @@ module Renderer =
         let quadProgram = setupQuadProgram ()
 
         quadProgram.Use()
-        |> uniformi "uTex0" 0
-        |> uniformi "uTex1" 1
-        |> uniformi "uTex2" 2
-        |> uniformi "uTex3" 3
         |> ignore
 
         // create unit quad VBO (0..1)
@@ -348,10 +344,6 @@ module Renderer =
         setupFloatVertexAttribute VTX_ATTR_GLYPH_TEX 1 textStride (8 * sizeof<float32>)
 
         textProgram.Use()
-        |> uniformi "uTex0" 0
-        |> uniformi "uTex1" 1
-        |> uniformi "uTex2" 2
-        |> uniformi "uTex3" 3
         |> ignore
 
         let fontTextures = 
@@ -399,7 +391,6 @@ module Renderer =
                     .Use()
             
             renderData.Fonts
-            |> List.rev
             |> List.iteri (fun i fontId ->
                 OpenGl.ActiveTexture(GlEnum <| OpenGl.GL_TEXTURE0 + (uint32 i))
                 OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, fontId)
@@ -418,9 +409,10 @@ module Renderer =
             let glyphArray =
                 renderData.Glyphs
                 |> List.toArray
-            OpenGl.BufferData<GlyphVtx>(GlBindTarget.ArrayBuffer, glyphArray, GlBufferUsage.DynamicDraw)
 
-            OpenGl.Draw(GlTopology.Triangles, 6, 0, 0, 0)
+            OpenGl.BufferData<GlyphVtx>(GlBindTarget.ArrayBuffer, glyphArray, GlBufferUsage.DynamicDraw)
+            OpenGl.Draw(GlTopology.Triangles,glyphArray.Length, 0, 0, 0)
+
             { renderData with DrawCount = renderData.DrawCount + 1; Fonts = []; Glyphs = []; UsedTexureIds = [] }
     
     let renderRectangles programs renderData =
@@ -508,7 +500,7 @@ module Renderer =
                             let h = cmd.BoundingBox.Height
                             let color = floatColor textData.TextColor
 
-                            let textureIndex =
+                            let textureIndex = 
                                 state.Fonts
                                 |> List.length
                                 |> float32
@@ -519,7 +511,7 @@ module Renderer =
                             let state' =
                                 { state with 
                                     UsedTexureIds = tex.Id :: state.UsedTexureIds
-                                    Fonts = tex.Id :: state.Fonts
+                                    Fonts = state.Fonts @ [tex.Id]
                                     Glyphs = state.Glyphs @ vertexes
                                 }
                             
