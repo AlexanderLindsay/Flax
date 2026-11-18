@@ -130,7 +130,13 @@ module BrutalTest =
                 } 
                 attrs.backgroundColor Colors.Red; 
                 attrs.size { Width (fixedSize 100f); Height (fixedSize 100f) }
-            ] { }
+            ] { 
+                flax "rect" [
+                    attrs.backgroundColor Colors.White
+                ] {
+                    flaxText [ txt.fontColor Colors.Black ] "Hello World"
+                }
+            }
 
         let fontMap = 
             Map.empty

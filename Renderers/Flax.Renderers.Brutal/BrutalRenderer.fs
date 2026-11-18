@@ -493,12 +493,12 @@ module Renderer =
                         )
                         |> Array.tryHead
                         |> Option.map (fun tex ->
-                            Text.textToTexture font textData.Text tex.Id
                             let x = cmd.BoundingBox.X
                             let y = cmd.BoundingBox.Y
                             let w = cmd.BoundingBox.Width
                             let h = cmd.BoundingBox.Height
                             let color = floatColor textData.TextColor
+                            Text.textToTexture (int w) (int h) font textData.Text tex.Id
 
                             let textureIndex = 
                                 state.Fonts
