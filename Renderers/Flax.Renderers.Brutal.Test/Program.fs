@@ -1,4 +1,4 @@
-namespace Flax.Renderers.Brutal
+﻿namespace Flax.Renderers.Brutal.Test
 
 open System
 open Brutal
@@ -6,8 +6,9 @@ open Brutal.GlfwApi
 open Brutal.OpenGlApi
 open Brutal.Numerics
 open Brutal.SdlApi.Ttf
-open Wrappers
-open Renderer
+open Flax.Renderers.Brutal.Wrappers
+open Flax.Renderers.Brutal.Renderer
+open Flax.Renderers.Brutal.Text
 open Flax.Helpers
 open Flax.FontMeasurement
 open Flax.ElementContext
@@ -16,59 +17,11 @@ open Flax.ElementBuilder
 open Flax.Attributes.Setup
 open Flax.Attributes.Models
 open Flax.ColorModule
+open Flax.Renderers.Test.Base
 
 module BrutalTest =
 
-    type Vertex =
-        struct
-            val Position: float2
-            val Color: float3
-
-            new (position, color) =
-                { Position = position; Color = color }
-        end
-
-    let testProgram () =
-        use vertexShader =
-            OpenGl
-                .CreateShader(GlShaderType.Vertex)
-                .SetSource(
-                    """
-                    #version 410 core
-                    layout (location = 0) in vec2 aPos;
-                    layout (location = 1) in vec3 aColor;
-                    uniform vec2 uScreen;
-                    out vec3 color;
-                    void main()
-                    {
-                        color = aColor;
-                        vec2 ndc = (aPos / uScreen) * 2.0 - 1.0;
-                        ndc.y = -ndc.y;
-                        gl_Position = vec4(ndc, 0.0, 1.0);
-                    }
-                    """
-                )
-                .Compile()
-        
-        use fragmentShader =
-            OpenGl
-                .CreateShader(GlShaderType.Fragment)
-                .SetSource(
-                    """
-                    #version 410 core
-                    in vec3 color;
-                    out vec4 FragColor;
-                    void main()
-                    {
-                        FragColor = vec4(color, 1.0);
-                    }
-                    """
-                )
-                .Compile()
-        
-        OpenGl.CreateProgram().Attach(new System.Span<GlShader> [|vertexShader; fragmentShader|]).Link()
-
-    let init () =
+    let initProgram () =
         SdlTtf.Init()
 
         let wasAlreadyInit = Glfw.Init ()
@@ -97,7 +50,13 @@ module BrutalTest =
 
         if not (Glad.Initialize (GlGetProcAddressFunc Glfw.PInvoke.GetProcAddress)) then raise <| InvalidOperationException("Failed to initialize OpenGL")
 
-        window.add_OnKey (GlfwKeyCallback (fun handle key _ _ _ ->
+        let mutable keys = Map.empty
+        window.add_OnKey (GlfwKeyCallback (fun handle key _ action _ ->
+            keys
+            |> Map.add key action
+            |> (fun m ->
+                keys <- m
+            )
             if key = GlfwKey.Escape then handle.ShouldClose <- true
         ))
 
@@ -118,7 +77,7 @@ module BrutalTest =
 
         let mutable currentPointerState = buildPointerState window None
         let measureFont = (fun (fontId: FontId) (s: string) ->
-            let w,h = Text.measureText font s
+            let w,h = measureText font s
             fontDim (float32 w) (float32 h)
         )
         let ec = elementContext width height measureFont currentPointerState
@@ -144,30 +103,11 @@ module BrutalTest =
 
         let programs = initializeOpenGl fontMap
 
-        use testProgram = testProgram ()
-
-        let testVertexArray = OpenGl.GenVertexArray().Bind()
-        let testVertexBuffer = OpenGl.GenBuffer()
-        testVertexBuffer.Bind(GlBindTarget.ArrayBuffer) |> ignore
-        let rx = 250f
-        let ry = 50f
-        let rw = 50f
-        let rh = 50f
-        OpenGl.BufferData(GlBindTarget.ArrayBuffer, [|
-            new Vertex(f2 rx ry, f3 0f 0f 1f);
-            new Vertex(f2 (rx + rw) ry, f3 0f 1f 0f);
-            new Vertex(f2 rx (ry + rh), f3 0f 1f 0f);
-            new Vertex(f2 rx (ry + rh), f3 0f 1f 0f);
-            new Vertex(f2 (rx + rw) ry, f3 0f 1f 0f);
-            new Vertex(f2 (rx + rw) (ry + rh), f3 1f 0f 0f);
-        |], GlBufferUsage.StaticDraw)
-
-        OpenGl.VertexAttribute(new GlAttribute(0u, 2, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<Vertex>, 0))
-        OpenGl.VertexAttribute(new GlAttribute(1u, 3, OpenGl.GL_FLOAT, GlScaling.Float, sizeof<Vertex>, 2 * sizeof<float32>))
-        OpenGl.EnableVertexAttribArray(0u)
-        OpenGl.EnableVertexAttribArray(1u)
-
         let mutable previousTime = Glfw.Time
+
+        let mutable state = init ()
+    
+        let mutable showDebug = false
 
         while not window.ShouldClose do
             Glfw.PollEvents()
@@ -175,11 +115,19 @@ module BrutalTest =
             OpenGl.Disable(GlCapability.DepthTest)
             OpenGl.DepthMask(false)
 
+            keys
+            |> Map.tryFind GlfwKey.D
+            |> Option.iter (fun action ->
+                match action with
+                | GlfwKeyAction.Release ->
+                    showDebug <- not showDebug
+                | _ -> ()
+            )
+
             let now = Glfw.Time
             let timeDelta = now - previousTime
             previousTime <- now
 
-            //TODO: update mouse and scroll
             let leftButton = window.GetMouseButton (GlfwMouseButton.Left)
             let rightButton = window.GetMouseButton (GlfwMouseButton.Right)
             let pointerState : ImmediatePointerState =
@@ -193,24 +141,21 @@ module BrutalTest =
             ec.UpdateMouseScroll scrollDelta (float32 timeDelta)
             scrollDelta <- vec 0f 0f
 
-            ui
-            |> build ec (0f, 0f) true
+            buildFlax state (fun message ->
+                fun () ->
+                    state <- handleMessage state message
+            )
+            |> build ec (0f, 0f) showDebug
             |> handleRenderCommands programs (float32 width) (float32 height)
             |> ignore
 
-            testProgram.Use() 
-            |> uniformf2 "uScreen" (f2 (float32 width) (float32 height))
-            |> ignore
-            testVertexArray.Bind() |> ignore
-            OpenGl.Draw(GlTopology.Triangles, 6, 1, 0, 0)
-
             window.SwapBuffers();
+            keys <- Map.empty
         
         programs.QuadProgram.Dispose()
         programs.TextProgram.Dispose()
-        testProgram.Dispose()
-        OpenGl.DeleteVertexArrays(span [|testVertexArray;programs.QuadVAO|])
-        OpenGl.DeleteBuffers(span [|testVertexBuffer;programs.QuadVBO;programs.QuadInstanceVBO|])
+        OpenGl.DeleteVertexArrays(span [|programs.QuadVAO|])
+        OpenGl.DeleteBuffers(span [|programs.QuadVBO;programs.QuadInstanceVBO|])
         OpenGl.DeleteTextures(span programs.FontTextures)
         programs.FontInfo
         |> Map.toList
@@ -224,7 +169,7 @@ module BrutalTest =
         Glfw.Terminate()
 
     let start () =
-        init ()
+        initProgram ()
 
         try
             run ()
