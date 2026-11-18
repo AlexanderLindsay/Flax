@@ -83,8 +83,10 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
 
     let expandCollapseButtonConfigBase =
         [
-            attrs.pad { All 5us }
-            attrs.size { Width (fixedSize 15f); Height (fixedSize 18f);}
+            attrs.pad { All 7us }
+            attrs.size { Height (grow 0f 25f)}
+            attrs.alignX CenterX
+            attrs.alignY CenterY
         ]
     
     let expandCollapseButtonConfig =
@@ -195,12 +197,12 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
     let rowConfig = 
         [
             attrs.gap 10us
-            attrs.pad { Left rowLeftPadding; Top 5us; Right 5us; Bottom 5us; }
+            attrs.pad { Left rowLeftPadding; Top 1us; Right 5us; Bottom 1us; }
             attrs.backgroundColor rowColor
             attrs.size {
                 Width fillSpace
-                Height (fixedSize 25f)
             }
+            attrs.alignY CenterY
         ]
         |> Attributes.Funcs.buildContainerConfig
 
