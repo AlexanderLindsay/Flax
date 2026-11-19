@@ -25,8 +25,8 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "Build-Brutal-Test",
-            "program": "${workspaceFolder}/Renderers/Flax.Renderers.Brutal/bin/Debug/net10.0/Flax.Renderers.Brutal.dll",
-            "cwd":"${workspaceFolder}/Renderers/Flax.Renderers.Brutal/bin/Debug/net10.0/",
+            "program": "${workspaceFolder}/Renderers/Flax.Renderers.Brutal.Test/bin/Debug/net10.0/Flax.Renderers.Brutal.Test.dll",
+            "cwd":"${workspaceFolder}/Renderers/Flax.Renderers.Brutal.Test/bin/Debug/net10.0/",
             "stopAtEntry": false,
             "console": "internalConsole"
         },

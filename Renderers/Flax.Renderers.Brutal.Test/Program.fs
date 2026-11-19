@@ -6,6 +6,8 @@ open Brutal.GlfwApi
 open Brutal.OpenGlApi
 open Brutal.Numerics
 open Brutal.SdlApi.Ttf
+open Brutal.TextureApi
+open Flax.Renderers.Brutal.Models
 open Flax.Renderers.Brutal.Wrappers
 open Flax.Renderers.Brutal.Renderer
 open Flax.Renderers.Brutal.Text
@@ -20,6 +22,7 @@ open Flax.ColorModule
 open Flax.Renderers.Test.Base
 
 module BrutalTest =
+    open Microsoft.FSharp.NativeInterop
 
     let initProgram () =
         SdlTtf.Init()
@@ -75,6 +78,8 @@ module BrutalTest =
         let fontPath = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf"
         let font = SdlTtf.OpenFont(fontPath, 12f)
 
+        let birdTexture = TextureLoader.LoadFromFile("./images/bird.png")
+
         let mutable currentPointerState = buildPointerState window None
         let measureFont = (fun (fontId: FontId) (s: string) ->
             let w,h = measureText font s
@@ -82,26 +87,59 @@ module BrutalTest =
         )
         let ec = elementContext width height measureFont currentPointerState
 
-        let ui = 
-            flax "test" [ 
-                attrs.pad {
-                    All 10us
-                } 
-                attrs.backgroundColor Colors.Red; 
-                attrs.size { Width (fixedSize 100f); Height (fixedSize 100f) }
-            ] { 
-                flax "rect" [
-                    attrs.backgroundColor Colors.White
-                ] {
-                    flaxText [ txt.fontColor Colors.Black ] "Hello World"
-                }
-            }
-
         let fontMap = 
             Map.empty
             |> Map.add "default" font
+        
+        let namesAndTextures =
+            [
+                ("bird", birdTexture)
+            ]
+        
+        let imageTextures =
+            Array.init namesAndTextures.Length (fun _ -> Unchecked.defaultof<GlTexture>)
+        OpenGl.GenTextures(imageTextures)
 
-        let programs = initializeOpenGl fontMap
+        let imagesMap =
+            namesAndTextures
+            |> List.zip (List.ofArray imageTextures)
+            |> List.fold (fun mp (glTexture, (key, texture)) ->
+                OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, glTexture.Id)
+
+                let textureWidth = texture.Extent.X
+                let textureHeight = texture.Extent.Y
+
+                #nowarn 9
+                let data = fixed texture.ImageData(0, 0, 0)
+                // OpenGl.TexStorage2D(OpenGl.GL_TEXTURE_2D, 1, OpenGl.GL_RGBA8, textureWidth, textureHeight)
+                OpenGl.TexImage2D(OpenGl.GL_TEXTURE_2D, 0, int OpenGl.GL_RGBA8,
+                    textureWidth, textureHeight, 0, OpenGl.GL_RGBA, OpenGl.GL_UNSIGNED_BYTE, NativePtr.toVoidPtr data)
+                #warnon 9
+
+                OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MIN_FILTER, int OpenGl.GL_LINEAR)
+                OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MAG_FILTER, int OpenGl.GL_LINEAR)
+
+                let textureInfo = 
+                    {
+                        Uv = 
+                            {
+                                u0 = 0f
+                                v0 = 0f
+                                u1 = 1f
+                                v1 = 1f
+                            }
+                        Texture = glTexture
+                    }
+                mp
+                |> Map.add key textureInfo
+            ) Map.empty
+        
+        namesAndTextures
+        |> List.iter (fun (_, t) ->
+            TextureLoader.Unload(t)
+        )
+        
+        let programs = initializeOpenGl fontMap imagesMap
 
         let mutable previousTime = Glfw.Time
 
@@ -152,11 +190,18 @@ module BrutalTest =
             window.SwapBuffers();
             keys <- Map.empty
         
+        let glTexturesToDelete = 
+            programs.ImageTextures
+            |> Map.toArray
+            |> Array.map snd
+            |> Array.map (fun ti -> ti.Texture)
+            |> Array.append programs.FontTextures
+
         programs.QuadProgram.Dispose()
         programs.TextProgram.Dispose()
         OpenGl.DeleteVertexArrays(span [|programs.QuadVAO|])
         OpenGl.DeleteBuffers(span [|programs.QuadVBO;programs.QuadInstanceVBO|])
-        OpenGl.DeleteTextures(span programs.FontTextures)
+        OpenGl.DeleteTextures(span glTexturesToDelete)
         programs.FontInfo
         |> Map.toList
         |> List.iter (fun p ->

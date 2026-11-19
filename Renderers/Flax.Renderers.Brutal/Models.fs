@@ -2,19 +2,23 @@ namespace Flax.Renderers.Brutal
 
 open Brutal.OpenGlApi
 open Brutal.SdlApi.Ttf
-open Flax.Models
 open Brutal.Numerics
 open Flax.Attributes.Models
 
 module Models =
 
-    type TextureInfo =
+    type TextureUv =
         {
             u0: float32;
             v0: float32;
             u1: float32;
             v1: float32;
-            texToUse: float32;
+        }
+
+    type TextureInfo =
+        {
+            Uv: TextureUv
+            Texture: GlTexture;
         }
     
     type RectInstance =

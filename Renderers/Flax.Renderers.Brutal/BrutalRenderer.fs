@@ -27,23 +27,21 @@ module Renderer =
     let VTX_ATTR_GLYPH_COLOR = 2u
     let VTX_ATTR_GLYPH_TEX = 3u
 
-    let emptyTexture =
-        {
-            u0 = 0f;
-            v0 = 0f;
-            u1 = 1f;
-            v1 = 1f;
-            texToUse = -1f;
-        }
+    let emptyUv = {
+        u0 = 0f
+        v0 = 0f
+        u1 = 0f
+        v1 = 0f
+    }
 
-    let rect (box: BoundingBox) tex (color: float4) (radii: CornerRadius) =
+    let rect (box: BoundingBox) uv texId (color: float4) (radii: CornerRadius) =
         new RectInstance (
             box.X, box.Y, box.Width, box.Height,
-            tex.u0, tex.v0, tex.u1, tex.v1,
+            uv.u0, uv.v0, uv.u1, uv.v1,
             color.R, color.G, color.B, color.A,
             radii.TopLeft, radii.TopRight, radii.BottomLeft, radii.BottomRight,
             0f, 0f, 0f, 0f, //rect borders are empty
-            tex.texToUse
+            texId
             )
     
     let borders (box: BoundingBox) (color: float4) (borders: float4) (radii: CornerRadius) =
@@ -295,7 +293,7 @@ module Renderer =
         OpenGl.EnableVertexAttribArray(location)
         OpenGl.VertexAttribute(new GlAttribute(location, count, OpenGl.GL_FLOAT, GlScaling.Float, stride, offset))
 
-    let initializeOpenGl fonts =
+    let initializeOpenGl fonts images =
 
         let quadProgram = setupQuadProgram ()
 
@@ -360,7 +358,7 @@ module Renderer =
             QuadInstanceVBO = quadInstanceVBO
             TextVAO = textVAO
             TextVBO = textVBO
-            ImageTextures = Map.empty
+            ImageTextures = images
             FontInfo = fonts
             FontTextures = fontTextures
         }
@@ -473,7 +471,7 @@ module Renderer =
         //go through list of commands
         //acculumlate rects and text opengl data
         //when scissors is started or ended draw out data
-        //if image count approaches 32 images than draw out data - 32 because 32 is max of number of textures that a shader can support at once(?)
+        //shader only supports loading 4 images at once, so draw when that limit is reached
         //at the end draw out any remaining data
         let lastRenderData = 
             commands
@@ -529,8 +527,7 @@ module Renderer =
                     rectangeData.BackgroundColor
                     |> Option.map (fun backgroundColor ->
                         let color = floatColor backgroundColor
-                        let t = emptyTexture
-                        rect cmd.BoundingBox t color rectangeData.CornerRadius
+                        rect cmd.BoundingBox emptyUv -1f color rectangeData.CornerRadius
                     )
                     |> Option.map (fun rd ->
                         { state with Rectangles = rd :: state.Rectangles }
@@ -545,16 +542,16 @@ module Renderer =
                                 imageData.ImageTint
                                 |> Option.defaultValue Flax.ColorModule.Colors.Transparent
                                 |> floatColor
-                            rect cmd.BoundingBox tex color imageData.CornerRadius
+                            rect cmd.BoundingBox tex.Uv (float32 state.Images.Length) color imageData.CornerRadius, tex.Texture.Id
                         )
-                        |> Option.map (fun rd ->
-                            { state with Rectangles = rd :: state.Rectangles; Images = uint32 rd.texToUse :: state.Images }
+                        |> Option.map (fun (rd, texId) ->
+                            { state with Rectangles = rd :: state.Rectangles; Images = state.Images @ [texId] }
                         )
                         |> Option.defaultValue state
                     
                     // if have accumulated 32 images then render
                     match state'.Images.Length with
-                    | c when c = 32 ->
+                    | c when c = 4 ->
                         (programs, state')
                         ||> renderRectangles
                         |> renderText programs

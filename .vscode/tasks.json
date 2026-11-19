@@ -76,8 +76,8 @@
                 "isDefault": true
             },
             "label": "Build-Brutal-Test",
-            "detail": "Build the Flax.Renderers.Brutal.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Brutal/Flax.Renderers.Brutal.fsproj"
+            "detail": "Build the Flax.Renderers.Brutal.Test.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Brutal.Test/Flax.Renderers.Brutal.Test.fsproj"
         },
         {
             "type": "shell",
