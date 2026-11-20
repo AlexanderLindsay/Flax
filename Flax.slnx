@@ -1,13 +1,15 @@
 <Solution>
   <Folder Name="/Renderers/">
-    <Project Path="Renderers/Flax.Renderers.Test.Base/Flax.Renderers.Test.Base.fsproj" />
     <Project Path="Renderers/Flax.Renderers.Brutal/Flax.Renderers.Brutal.fsproj" />
-    <Project Path="Renderers/Flax.Renderers.Brutal.Test/Flax.Renderers.Brutal.Test.fsproj" />
-    <Project Path="Renderers/Flax.Renderers.Raylib.Test/Flax.Renderers.Raylib.Test.fsproj" />
     <Project Path="Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj" />
+  </Folder>
+  <Folder Name="/Examples/">
+    <Project Path="Examples/Raylib.Linen/Raylib.Linen.fsproj" />
+    <Project Path="Examples/Shared/Shared.fsproj" />
+    <Project Path="Examples/Brutal.Renderer/Brutal.Renderer.fsproj" />
+    <Project Path="Examples/Raylib.Renderer/Raylib.Renderer.fsproj" />
   </Folder>
   <Project Path="Flax.Test/Flax.Test.fsproj" />
   <Project Path="Flax/Flax.fsproj" />
   <Project Path="Linen/Linen.fsproj" />
-  <Project Path="FlaxElmish/FlaxElmish.fsproj" />
 </Solution>

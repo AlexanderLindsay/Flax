@@ -23,19 +23,6 @@
                 "kind": "build",
                 "isDefault": true
             },
-            "label": "Build-FlaxElmish",
-            "detail": "Build the FlaxElmish.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/FlaxElmish/FlaxElmish.fsproj"
-        },
-        {
-            "type": "shell",
-            "problemMatcher": [
-                "$msCompile"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
             "label": "Build-Linen",
             "detail": "Build the Linen.fsproj project using dotnet build",
             "command": "dotnet build ${workspaceFolder}/Linen/Linen.fsproj"
@@ -62,9 +49,9 @@
                 "kind": "build",
                 "isDefault": true
             },
-            "label": "Build-Raylib-Test",
-            "detail": "Build the Flax.Renderers.Raylib.Test.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Raylib.Test/Flax.Renderers.Raylib.Test.fsproj"
+            "label": "Build-Raylib-Example",
+            "detail": "Build the example Raylib.Renderer.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Renderer/Raylib.Renderer.fsproj"
         },
         {
             "type": "shell",
@@ -75,9 +62,22 @@
                 "kind": "build",
                 "isDefault": true
             },
-            "label": "Build-Brutal-Test",
-            "detail": "Build the Flax.Renderers.Brutal.Test.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Brutal.Test/Flax.Renderers.Brutal.Test.fsproj"
+            "label": "Build-Brutal-Example",
+            "detail": "Build the example Brutal.Renderer.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Examples/Brutal.Renderer/Brutal.Renderer.fsproj"
+        },
+        {
+            "type": "shell",
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "label": "Build-Raylib-Linen-Example",
+            "detail": "Build the example Raylib.Linen.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Linen/Raylib.Linen.fsproj"
         },
         {
             "type": "shell",

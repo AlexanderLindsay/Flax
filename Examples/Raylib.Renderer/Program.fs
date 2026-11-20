@@ -1,4 +1,4 @@
-﻿module Flax.Renderers.Raylib.Test
+﻿module Raylib.Renderer
 
 open Raylib_cs
 open Flax.Renderers.Raylib

@@ -6,10 +6,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Ahwoo.BRUTAL.Texture" Version="2026.10.3" />
     <ProjectReference Include="..\..\Flax\Flax.fsproj" />
-    <ProjectReference Include="..\Flax.Renderers.Brutal\Flax.Renderers.Brutal.fsproj" />
-    <ProjectReference Include="..\Flax.Renderers.Test.Base\Flax.Renderers.Test.Base.fsproj" />
+    <ProjectReference Include="..\..\Renderers\Flax.Renderers.Brutal\Flax.Renderers.Brutal.fsproj" />
+    <ProjectReference Include="..\Shared\Shared.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ahwoo.BRUTAL.Texture" Version="2026.10.3" />
     <PackageReference Include="Ahwoo.BRUTAL.Core" Version="2026.10.4" />
     <PackageReference Include="Ahwoo.BRUTAL.Glfw" Version="2026.10.5" />
     <PackageReference Include="Ahwoo.BRUTAL.Numerics" Version="2026.10.2" />

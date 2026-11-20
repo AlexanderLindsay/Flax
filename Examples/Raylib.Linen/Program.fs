@@ -1,4 +1,4 @@
-﻿module FlaxElmish.Program
+﻿module Raylib.Linen
 
 open System.Numerics
 open Elmish

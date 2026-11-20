@@ -6,14 +6,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Elmish" Version="5.0.2" />
     <PackageReference Include="Raylib-cs" Version="7.0.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Flax\Flax.fsproj" />
-    <ProjectReference Include="..\Linen\Linen.fsproj" />
-    <ProjectReference Include="..\Renderers\Flax.Renderers.Raylib\Flax.Renderers.Raylib.fsproj" />
+    <ProjectReference Include="..\..\Flax\Flax.fsproj" />
+    <ProjectReference Include="..\..\Renderers\Flax.Renderers.Raylib\Flax.Renderers.Raylib.fsproj" />
+    <ProjectReference Include="..\Shared\Shared.fsproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,6 +24,5 @@
   <ItemGroup>
     <Compile Include="Program.fs" />
   </ItemGroup>
-
 
 </Project>

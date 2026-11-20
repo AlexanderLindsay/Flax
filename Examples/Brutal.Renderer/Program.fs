@@ -1,4 +1,4 @@
-﻿namespace Flax.Renderers.Brutal.Test
+﻿namespace Brutal.Renderer
 
 open System
 open Brutal
