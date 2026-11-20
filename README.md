@@ -134,3 +134,15 @@ The steps are
 Flax includes built-in debugging sidebar to allow for checking the elements in the UI. It can be enabled when building the elements. The debug sidebar allows for each elements data to be inspected and also includes a list of any warnings or errors for the elements.
 
 ![Raylib Debug Example](./Screenshot_Raylib_Debug.png)
+
+## Renderers
+
+There are two renderers already build, one for Raylib and one for Brutal (which uses openGL). These can be found in the Renderers folder. Any custom renderer will need to be able to take a list of RenderCommands that are output by `getRenderCommands` and draw them to the screen. As part of that, there will need to be a way to map fontIds and imageIds to actual fonts and textures and a way to measure text.
+
+## Examples
+
+There are several examples and a shared example base in the Examples folder. An example for the Brutal renderer, an example for the Raylib renderer, and a raylib example for Linen.
+
+# Linen
+
+Linen combines flax with Elmish to encaplsulate Flax with a model update view loop.
