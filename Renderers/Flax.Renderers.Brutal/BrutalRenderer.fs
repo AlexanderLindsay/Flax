@@ -293,7 +293,7 @@ module Renderer =
         OpenGl.EnableVertexAttribArray(location)
         OpenGl.VertexAttribute(new GlAttribute(location, count, OpenGl.GL_FLOAT, GlScaling.Float, stride, offset))
 
-    let initializeOpenGl fonts images =
+    let initializeRenderer fonts images =
 
         let quadProgram = setupQuadProgram ()
 
@@ -350,6 +350,23 @@ module Renderer =
             |> List.toArray
         OpenGl.GenTextures(fontTextures)
 
+        let fontMap = 
+            fonts
+            |> List.fold (fun fm fi -> Text.loadFont fi fm) Map.empty
+        
+        let imageTextures =
+            images
+            |> List.map (fun _ -> Unchecked.defaultof<GlTexture>)
+            |> List.toArray
+        OpenGl.GenTextures(imageTextures)
+
+        let imageMap =
+            images
+            |> List.zip (List.ofArray imageTextures)
+            |> List.fold (fun im (gl, ii) ->
+                Image.loadImage ii gl im
+            ) Map.empty
+
         {
             QuadProgram = quadProgram
             TextProgram = textProgram
@@ -358,8 +375,8 @@ module Renderer =
             QuadInstanceVBO = quadInstanceVBO
             TextVAO = textVAO
             TextVBO = textVBO
-            ImageTextures = images
-            FontInfo = fonts
+            ImageTextures = imageMap
+            FontInfo = fontMap
             FontTextures = fontTextures
         }
     
@@ -374,7 +391,7 @@ module Renderer =
             Glyphs = []
         }
     
-    let renderText programs renderData =
+    let renderText renderer renderData =
         let hasText =
             renderData.Glyphs
             |> List.isEmpty
@@ -384,7 +401,7 @@ module Renderer =
         | false -> renderData
         | true ->
             let textProgram =
-                programs
+                renderer
                     .TextProgram
                     .Use()
             
@@ -398,10 +415,10 @@ module Renderer =
             |> uniformf2 "uScreen" renderData.Screen
             |> ignore
 
-            programs.TextVAO.Bind()
+            renderer.TextVAO.Bind()
             |> ignore
 
-            programs.TextVBO.Bind(GlBindTarget.ArrayBuffer)
+            renderer.TextVBO.Bind(GlBindTarget.ArrayBuffer)
             |> ignore
 
             let glyphArray =
@@ -413,7 +430,7 @@ module Renderer =
 
             { renderData with DrawCount = renderData.DrawCount + 1; Fonts = []; Glyphs = []; UsedTexureIds = [] }
     
-    let renderRectangles programs renderData =
+    let renderRectangles renderer renderData =
         let hasRectangles = 
             renderData.Rectangles
             |> List.isEmpty
@@ -423,7 +440,7 @@ module Renderer =
         | false -> renderData
         | true ->
             let quadProgram = 
-                programs
+                renderer
                     .QuadProgram
                     .Use()
             
@@ -437,10 +454,10 @@ module Renderer =
             |> uniformf2 "uScreen" renderData.Screen
             |> ignore
 
-            programs.QuadVAO.Bind()
+            renderer.QuadVAO.Bind()
             |> ignore
 
-            programs.QuadInstanceVBO.Bind(GlBindTarget.ArrayBuffer)
+            renderer.QuadInstanceVBO.Bind(GlBindTarget.ArrayBuffer)
             |> ignore
 
             let count = renderData.Rectangles.Length
@@ -467,7 +484,7 @@ module Renderer =
     let disableScissor () =
         OpenGl.Disable(GlCapability.ScissorTest)
 
-    let handleRenderCommands programs width height (commands: RenderCommand list) =
+    let handleRenderCommands renderer width height (commands: RenderCommand list) =
         //go through list of commands
         //acculumlate rects and text opengl data
         //when scissors is started or ended draw out data
@@ -480,10 +497,10 @@ module Renderer =
                 | Text textData -> 
                     let color = floatColor textData.TextColor
 
-                    programs.FontInfo
+                    renderer.FontInfo
                     |> Map.tryFind textData.FontId
                     |> Option.bind (fun font ->
-                        programs.FontTextures
+                        renderer.FontTextures
                         |> Array.where (fun tex ->
                             state.UsedTexureIds
                             |> List.contains tex.Id
@@ -513,12 +530,12 @@ module Renderer =
                                     Glyphs = state.Glyphs @ vertexes
                                 }
                             
-                            let available = programs.FontTextures.Length
+                            let available = renderer.FontTextures.Length
                             match state'.UsedTexureIds.Length with
                             | f when f = available ->
-                                (programs, state')
+                                (renderer, state')
                                 ||> renderRectangles
-                                |> renderText programs
+                                |> renderText renderer
                             | _ -> state'
                         )
                     )
@@ -535,7 +552,7 @@ module Renderer =
                     |> Option.defaultValue state
                 | Image imageData ->
                     let state' = 
-                        programs.ImageTextures
+                        renderer.ImageTextures
                         |> Map.tryFind imageData.ImageId
                         |> Option.map (fun tex ->
                             let color = 
@@ -552,9 +569,9 @@ module Renderer =
                     // if have accumulated 32 images then render
                     match state'.Images.Length with
                     | c when c = 4 ->
-                        (programs, state')
+                        (renderer, state')
                         ||> renderRectangles
-                        |> renderText programs
+                        |> renderText renderer
                     | _ -> state'
                 | Border borderData ->
                     let color = floatColor borderData.Borders.BorderColor
@@ -566,23 +583,23 @@ module Renderer =
                     state
                 | ScissorStart ->
                     let state' = 
-                        (programs, state)
+                        (renderer, state)
                         ||> renderRectangles
-                        |> renderText programs
+                        |> renderText renderer
                     enableScissor state.Screen cmd.BoundingBox
                     state'
                 | ScissorEnd ->
                     let state' = 
-                        (programs, state)
+                        (renderer, state)
                         ||> renderRectangles
-                        |> renderText programs
+                        |> renderText renderer
                     disableScissor ()
                     state'
             ) (initRenderData width height)
         
         lastRenderData
-        |> renderRectangles programs
-        |> renderText programs
+        |> renderRectangles renderer
+        |> renderText renderer
 
     let buildButtonState current previous =
         match previous with
@@ -623,3 +640,25 @@ module Renderer =
             LeftButtonState = leftState;
             RightButtonState = rightState;
         }
+    
+    let unloadRenderer renderer =
+
+        renderer.QuadProgram.Dispose()
+        renderer.TextProgram.Dispose()
+        OpenGl.DeleteVertexArrays(span [|renderer.QuadVAO|])
+        OpenGl.DeleteBuffers(span [|renderer.QuadVBO;renderer.QuadInstanceVBO|])
+
+        let glTexturesToDelete = 
+            renderer.ImageTextures
+            |> Map.toArray
+            |> Array.map snd
+            |> Array.map (fun ti -> ti.Texture)
+            |> Array.append renderer.FontTextures
+        OpenGl.DeleteTextures(span glTexturesToDelete)
+
+        renderer.FontInfo
+        |> Map.toList
+        |> List.iter (fun p ->
+            let _, f = p
+            f.Dispose()
+        )

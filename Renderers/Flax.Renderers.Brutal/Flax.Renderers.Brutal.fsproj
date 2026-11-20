@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="Models.fs" />
     <Compile Include="Text.fs" />
+    <Compile Include="Image.fs" />
     <Compile Include="BrutalWrappers.fs" />
     <Compile Include="BrutalRenderer.fs" />
   </ItemGroup>
@@ -23,6 +24,7 @@
     <PackageReference Include="Ahwoo.BRUTAL.OpenGl" Version="2026.10.2" />
     <PackageReference Include="Ahwoo.BRUTAL.Sdl" Version="2026.10.3" />
     <PackageReference Include="Ahwoo.BRUTAL.Sdl.Ttf" Version="2026.10.3" />
+    <PackageReference Include="Ahwoo.BRUTAL.Texture" Version="2026.10.3" />
   </ItemGroup>
 
 </Project>

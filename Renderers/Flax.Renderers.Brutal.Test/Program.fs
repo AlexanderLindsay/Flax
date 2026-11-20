@@ -6,7 +6,6 @@ open Brutal.GlfwApi
 open Brutal.OpenGlApi
 open Brutal.Numerics
 open Brutal.SdlApi.Ttf
-open Brutal.TextureApi
 open Flax.Renderers.Brutal.Models
 open Flax.Renderers.Brutal.Wrappers
 open Flax.Renderers.Brutal.Renderer
@@ -16,13 +15,9 @@ open Flax.FontMeasurement
 open Flax.ElementContext
 open Flax.ElementContextModels
 open Flax.ElementBuilder
-open Flax.Attributes.Setup
-open Flax.Attributes.Models
-open Flax.ColorModule
 open Flax.Renderers.Test.Base
 
 module BrutalTest =
-    open Microsoft.FSharp.NativeInterop
 
     let initProgram () =
         SdlTtf.Init()
@@ -75,71 +70,44 @@ module BrutalTest =
         OpenGl.Enable(GlCapability.DepthTest)
         OpenGl.ClearColor(f4 0.2f 0.3f 0.3f 1f)
 
-        let fontPath = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf"
-        let font = SdlTtf.OpenFont(fontPath, 12f)
-
-        let birdTexture = TextureLoader.LoadFromFile("./images/bird.png")
-
-        let mutable currentPointerState = buildPointerState window None
-        let measureFont = (fun (fontId: FontId) (s: string) ->
-            let w,h = measureText font s
-            fontDim (float32 w) (float32 h)
-        )
-        let ec = elementContext width height measureFont currentPointerState
-
-        let fontMap = 
-            Map.empty
-            |> Map.add "default" font
-        
-        let namesAndTextures =
+        let fonts = 
             [
-                ("bird", birdTexture)
+                {
+                    Name = "default";
+                    Path = "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf";
+                    Size = 12f;
+                }
             ]
         
-        let imageTextures =
-            Array.init namesAndTextures.Length (fun _ -> Unchecked.defaultof<GlTexture>)
-        OpenGl.GenTextures(imageTextures)
-
-        let imagesMap =
-            namesAndTextures
-            |> List.zip (List.ofArray imageTextures)
-            |> List.fold (fun mp (glTexture, (key, texture)) ->
-                OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, glTexture.Id)
-
-                let textureWidth = texture.Extent.X
-                let textureHeight = texture.Extent.Y
-
-                #nowarn 9
-                let data = fixed texture.ImageData(0, 0, 0)
-                // OpenGl.TexStorage2D(OpenGl.GL_TEXTURE_2D, 1, OpenGl.GL_RGBA8, textureWidth, textureHeight)
-                OpenGl.TexImage2D(OpenGl.GL_TEXTURE_2D, 0, int OpenGl.GL_RGBA8,
-                    textureWidth, textureHeight, 0, OpenGl.GL_RGBA, OpenGl.GL_UNSIGNED_BYTE, NativePtr.toVoidPtr data)
-                #warnon 9
-
-                OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MIN_FILTER, int OpenGl.GL_LINEAR)
-                OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MAG_FILTER, int OpenGl.GL_LINEAR)
-
-                let textureInfo = 
-                    {
-                        Uv = 
-                            {
-                                u0 = 0f
-                                v0 = 0f
-                                u1 = 1f
-                                v1 = 1f
-                            }
-                        Texture = glTexture
+        let images = 
+            [
+                {
+                    Name = "bird";
+                    Path = "./images/bird.png";
+                    Uv = {
+                        u0 = 0f;
+                        v0 = 0f;
+                        u1 = 1f;
+                        v1 = 1f;
                     }
-                mp
-                |> Map.add key textureInfo
-            ) Map.empty
-        
-        namesAndTextures
-        |> List.iter (fun (_, t) ->
-            TextureLoader.Unload(t)
+                }
+            ]
+
+        let renderer = initializeRenderer fonts images
+
+        let mutable currentPointerState = buildPointerState window None
+
+        let measureFont = (fun (fontId: FontId) (s: string) ->
+            renderer.FontInfo
+            |> Map.tryFind fontId
+            |> Option.map (fun font ->
+                let w,h = measureText font s
+                fontDim (float32 w) (float32 h)
+            )
+            |> Option.defaultValue (fontDim 0f 0f)
         )
-        
-        let programs = initializeOpenGl fontMap imagesMap
+
+        let ec = elementContext width height measureFont currentPointerState
 
         let mutable previousTime = Glfw.Time
 
@@ -184,30 +152,13 @@ module BrutalTest =
                     state <- handleMessage state message
             )
             |> build ec (0f, 0f) showDebug
-            |> handleRenderCommands programs (float32 width) (float32 height)
+            |> handleRenderCommands renderer (float32 width) (float32 height)
             |> ignore
 
             window.SwapBuffers();
             keys <- Map.empty
         
-        let glTexturesToDelete = 
-            programs.ImageTextures
-            |> Map.toArray
-            |> Array.map snd
-            |> Array.map (fun ti -> ti.Texture)
-            |> Array.append programs.FontTextures
-
-        programs.QuadProgram.Dispose()
-        programs.TextProgram.Dispose()
-        OpenGl.DeleteVertexArrays(span [|programs.QuadVAO|])
-        OpenGl.DeleteBuffers(span [|programs.QuadVBO;programs.QuadInstanceVBO|])
-        OpenGl.DeleteTextures(span glTexturesToDelete)
-        programs.FontInfo
-        |> Map.toList
-        |> List.iter (fun p ->
-            let _, f = p
-            f.Dispose()
-        )
+        unloadRenderer renderer
     
     let exit () =
         SdlTtf.Quit ()

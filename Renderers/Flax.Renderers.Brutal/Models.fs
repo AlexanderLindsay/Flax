@@ -21,6 +21,20 @@ module Models =
             Texture: GlTexture;
         }
     
+    type ImageInfo =
+        {
+            Name: string
+            Path: string
+            Uv: TextureUv
+        }
+    
+    type FontInfo =
+        {
+            Name: string
+            Path: string
+            Size: float32
+        }
+    
     type RectInstance =
         struct
             // rect
@@ -101,7 +115,7 @@ module Models =
                 }
         end
     
-    type Programs =
+    type RendererState =
         {
             QuadProgram: GlProgram
             TextProgram: GlProgram

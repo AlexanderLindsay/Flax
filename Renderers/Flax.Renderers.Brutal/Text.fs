@@ -9,6 +9,12 @@ open Models
 
 module Text =
 
+    let loadFont fontInfo fonts =
+        let font = SdlTtf.OpenFont(fontInfo.Path, fontInfo.Size)
+
+        fonts
+        |> Map.add fontInfo.Name font
+
     let measureText font (text: string) =
         #nowarn 9
         let mutable measuredWidth = 0
