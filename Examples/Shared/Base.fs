@@ -91,12 +91,12 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             (if List.contains "red" model.Hover then 
                 attrs.size { 
                     Width (fixedSize 250f) 
-                    Height (fixedSize 350f) 
+                    Height (fixedSize 400f) 
                 } 
             else 
                 attrs.size { 
                     Width (fixedSize 200f) 
-                    Height (fixedSize 350f) 
+                    Height (fixedSize 400f) 
                 }
             )
             attrs.onHover <| onHover (dispatch <| Hover "red")

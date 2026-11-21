@@ -52,8 +52,8 @@ module Text =
         offset + height
     
     let textToTexture width height font (text: string) textureId =
-        OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, textureId)
 
+        OpenGl.BindTexture(OpenGl.GL_TEXTURE_2D, textureId)
         OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MIN_FILTER, int OpenGl.GL_LINEAR)
         OpenGl.TexParameterFloat(OpenGl.GL_TEXTURE_2D, OpenGl.GL_TEXTURE_MAG_FILTER, int OpenGl.GL_LINEAR)
 

@@ -521,7 +521,7 @@ module Renderer =
                                 |> float32
 
                             let vertexes =
-                                Text.buildTextGlyphs x y w h color textureIndex
+                                Text.buildTextGlyphs (floor x) (floor y) w h color textureIndex
                             
                             let state' =
                                 { state with 
