@@ -1,25 +1,51 @@
 namespace Linen
 
 open Models
-open Flax.ElementBuilder
 
 module LinenAgent =
 
-    type LinenLoopState () =
-        static let init () =
+    let splitItems linenItems =
+        let viewables, listeners =
+            linenItems
+            |> List.fold (fun (v,l) vr ->
+                match vr with
+                | Viewable vi -> (vi::v, l)
+                | InputListener il -> (v, il :: l)
+            ) ([],[])
+        (viewables, listeners)
+
+    type LinenLoopState<'d> (data: 'd) =
+        static let init custom =
             {
+                Flax = {
+                    FlaxNode = None;
+                    IsDebug = false;
+                    Coor = None
+                }
+                CustomData =custom
                 Viewables = []
                 Listeners = []
             }
 
         static let update state msg =
             match msg with
-            | SetViewables viewables -> 
-                { state with Viewables = viewables }
-            | SetListeners listeners ->
-                { state with Listeners = listeners }
-            | GetViewables channel ->
-                channel.Reply state.Viewables
+            | SetLinenView linenView ->
+                let (viewables, listeners) = splitItems linenView.Items
+                { state with
+                    Flax = linenView.Flax
+                    Viewables = viewables
+                    Listeners = listeners
+                }
+            | SetCustomData data ->
+                { state with CustomData = data }
+            | GetDrawingInfo channel ->
+                let info = 
+                    {
+                        Flax = state.Flax
+                        CustomData = state.CustomData
+                        Viewables = state.Viewables
+                    }
+                channel.Reply info
                 state
             | GetListeners channel ->
                 channel.Reply state.Listeners
@@ -35,18 +61,18 @@ module LinenAgent =
                 return! messageLoop state'
             }
 
-            init ()
+            init data
             |> messageLoop 
         )
 
-        member _.SetViewables viewables = 
-            agent.Post <| SetViewables viewables
+        member _.SetLinenView linenView = 
+            agent.Post <| SetLinenView linenView
 
-        member _.SetListeners listeners = 
-            agent.Post <| SetListeners listeners
-        
-        member _.GetViewables () =
-            agent.PostAndReply ((fun channel -> GetViewables channel), -1)
+        member _.SetCustomData data = 
+            agent.Post <| SetCustomData data
+
+        member _.GetDrawingInfo () =
+            agent.PostAndReply ((fun channel -> GetDrawingInfo channel), -1)
 
         member _.GetListeners () =
             agent.PostAndReply ((fun channel -> GetListeners channel), -1)

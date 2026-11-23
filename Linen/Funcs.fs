@@ -10,9 +10,9 @@ open Flax.ElementContextModels
 open Flax.ElementContext
 open Flax.Attributes.Models
 
-type LinenState =
+type LinenState<'d> =
     {
-        Agent: LinenLoopState
+        Agent: LinenLoopState<'d>
         Renderer: RenderCommand list -> unit
         ElementContext: ElementContext
     }
@@ -29,7 +29,7 @@ module Funcs =
         |> build elementContext location debug
         |> rendererFunc
 
-    let weave width height (pointerState: ImmediatePointerState) measureFont renderer program =
+    let weave width height (pointerState: ImmediatePointerState) measureFont renderer data (program: Program<_,_,_,LinenView<'d>>) =
         let currentPointerState =
             {
                 Position = pointerState.Position
@@ -39,25 +39,16 @@ module Funcs =
 
         let linen =
             {
-                Agent = new LinenLoopState ()
+                Agent = new LinenLoopState<'d> (data)
                 Renderer = renderer
                 ElementContext = elementContext width height measureFont currentPointerState
             }
 
         program
         |> Program.withSetState (fun model dispatch ->
-            let viewResults = (Program.view program) model dispatch
+            let linenView = (Program.view program) model dispatch
 
-            let viewables, listeners =
-                viewResults
-                |> List.fold (fun (v,l) vr ->
-                    match vr with
-                    | Viewable vi -> (vi::v, l)
-                    | InputListener il -> (v, il :: l)
-                ) ([],[])
-
-            linen.Agent.SetViewables viewables
-            linen.Agent.SetListeners listeners
+            linen.Agent.SetLinenView linenView
         )
         |> Program.run
 
@@ -73,15 +64,33 @@ module Funcs =
         )
     
     let linenDraw linen =
-        let viewables = linen.Agent.GetViewables ()
-        viewables
-        |> List.iter (fun v -> 
-            match v with
-            | CustomView f -> f ()
-            | Element e ->
-                e
-                |> renderNode linen.Renderer linen.ElementContext (0f, 0f) false
-            | DebugElement e ->
-                e
-                |> renderNode linen.Renderer linen.ElementContext (0f, 0f) true
+        let drawingInfo = linen.Agent.GetDrawingInfo ()
+
+        let (before, after) =
+            drawingInfo.Viewables
+            |> List.fold (fun (b,a) viewable ->
+                match viewable with
+                | DrawBefore db -> (db::b, a)
+                | DrawAfter da -> (b, da :: a)
+            ) ([],[])
+        
+        before
+        |> List.iter (fun d ->
+            d drawingInfo.CustomData
+        )
+
+        let coor = 
+            drawingInfo.Flax.Coor
+            |> Option.map (fun v -> v.X, v.Y)
+            |> Option.defaultValue (0f, 0f)
+
+        drawingInfo.Flax.FlaxNode
+        |> Option.iter (fun node ->
+            node
+            |> renderNode linen.Renderer linen.ElementContext coor drawingInfo.Flax.IsDebug
+        )
+
+        after
+        |> List.iter (fun d ->
+            d drawingInfo.CustomData
         )

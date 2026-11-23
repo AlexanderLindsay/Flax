@@ -2,34 +2,53 @@ namespace Linen
 
 open System.Numerics
 open Flax.ElementBuilder
-open Flax.ElementContextModels
-open Flax.ElementContext
 
 module Models =
 
-    type LinenItem =
-        | Viewable of LinenViewable
+    type LinenItem<'d> =
+        | Viewable of LinenViewable<'d>
         | InputListener of LinenListener
-    and LinenViewable =
-        | Element of Node
-        | DebugElement of Node
-        | CustomView of (unit -> unit)
+    and LinenViewable<'d> =
+        | DrawBefore of ('d -> unit)
+        | DrawAfter of ('d -> unit)
     and LinenListener =
         {
             Listen: unit -> bool
             OnRespond: unit -> unit
         }
-
-    type LinenLoopModel =
+    
+    type FlaxViewInfo =
         {
-            Viewables: LinenViewable list
-            Listeners: LinenListener list
+            FlaxNode: Node option;
+            IsDebug: bool;
+            Coor: Vector2 option;
+        }
+    
+    type LinenView<'d> =
+        {
+            Flax: FlaxViewInfo
+            Items: LinenItem<'d> list
         }
 
-    type LinenMessage
-        = SetViewables of LinenViewable list
-        | SetListeners of LinenListener list
-        | GetViewables of AsyncReplyChannel<LinenViewable list>
+    type LinenLoopModel<'d> =
+        {
+            Flax: FlaxViewInfo
+            CustomData: 'd
+            Viewables: LinenViewable<'d> list
+            Listeners: LinenListener list
+        }
+    
+    type LinenDrawInfo<'d> =
+        {
+            Flax: FlaxViewInfo
+            CustomData: 'd
+            Viewables: LinenViewable<'d> list
+        }
+
+    type LinenMessage<'d>
+        = SetLinenView of LinenView<'d>
+        | SetCustomData of 'd
+        | GetDrawingInfo of AsyncReplyChannel<LinenDrawInfo<'d>>
         | GetListeners of AsyncReplyChannel<LinenListener list>
     
     type ScrollState =

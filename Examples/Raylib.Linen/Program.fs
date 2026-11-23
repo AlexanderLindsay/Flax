@@ -78,13 +78,8 @@ let onKeyPress key dispatch =
     }
     |> InputListener
 
-let show (model: Model) element =
-    match model.ShowDebug with
-    | false -> Viewable <| Element element
-    | true -> Viewable <| DebugElement element
-
 let view model (dispatch: Dispatch<Msg>) =
-    let flaxElements =
+    let node =
         flaxA [
             attrs.backgroundColor Colors.Red
             attrs.pad { All 5us }
@@ -94,11 +89,20 @@ let view model (dispatch: Dispatch<Msg>) =
             ] model.Name
         }
     
-    [
-        show model flaxElements
+    let flaxInfo = 
+        {
+            FlaxNode = Some node;
+            IsDebug = model.ShowDebug;
+            Coor = None;
+        }
+    
+    let items = 
+        [
         onKeyPress KeyboardKey.D (fun () -> dispatch ToggleShowDebug)
         onKeyPress KeyboardKey.Escape (fun () -> dispatch Quit)
-    ]
+        ]
+    
+    { Flax = flaxInfo; Items = items }
 
 let getImmediatePointerState () =
     let posVec = Raylib.GetMousePosition()
@@ -190,7 +194,7 @@ let main args =
     let linen = 
         program
         |> Program.withTermination (function | Quit -> true | _ -> false) onExit
-        |> weave width height pointerState measureFont (renderFlaxCommands fonts images)
+        |> weave width height pointerState measureFont (renderFlaxCommands fonts images) 0
 
     loop linen
     0
