@@ -37,7 +37,7 @@ module GameLoop =
 
             graphics.SynchronizeWithVerticalRetrace <- true
         
-        member __.SetLinen<'d> (linen: Linen.LinenState<'d>) =
+        member __.SetLinen<'d> (linen: Linen.LinenState<MonogameRendererContext, 'd>) =
             linenState <- Some linen
         
         member __.MeasureFont (fontId, (text: string)) =
@@ -69,6 +69,7 @@ module GameLoop =
                         |> Map.add "default" defaultImage
                         |> Map.add "bird" bird
                 }
+            assets <- loadedAssets
             ()
         
         override __.Update gameTime =
@@ -89,4 +90,4 @@ module GameLoop =
             match linenState with
             | None -> failwith "Game Loop must be setup with Linen"
             | Some linen ->
-                Linen.Funcs.linenDraw linen
+                Linen.Funcs.linenDraw spriteBatch linen

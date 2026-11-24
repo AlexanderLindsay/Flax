@@ -10,10 +10,10 @@ open Flax.ElementContextModels
 open Flax.ElementContext
 open Flax.Attributes.Models
 
-type LinenState<'d> =
+type LinenState<'c, 'd> =
     {
         Agent: LinenLoopState<'d>
-        Renderer: RenderCommand list -> unit
+        Renderer: 'c -> RenderCommand list -> unit
         ElementContext: ElementContext
     }
 
@@ -63,7 +63,7 @@ module Funcs =
             if listener.Listen () then listener.OnRespond ()
         )
     
-    let linenDraw linen =
+    let linenDraw rendererContext linen =
         let drawingInfo = linen.Agent.GetDrawingInfo ()
 
         let (before, after) =
@@ -87,7 +87,7 @@ module Funcs =
         drawingInfo.Flax.FlaxNode
         |> Option.iter (fun node ->
             node
-            |> renderNode linen.Renderer linen.ElementContext coor drawingInfo.Flax.IsDebug
+            |> renderNode (linen.Renderer rendererContext) linen.ElementContext coor drawingInfo.Flax.IsDebug
         )
 
         after

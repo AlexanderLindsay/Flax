@@ -155,7 +155,7 @@ let loop linen=
             Raylib.BeginDrawing ()
             Raylib.ClearBackground (Color.White)
 
-            linenDraw linen
+            linenDraw None linen
 
             Raylib.EndDrawing ()
 
@@ -189,12 +189,15 @@ let main args =
     let onExit _ =
         unloadImages images
         exit ()
+    
+    let renderer _ cmds =
+        renderFlaxCommands fonts images cmds
 
     let program = Program.mkProgram init update view
     let linen = 
         program
         |> Program.withTermination (function | Quit -> true | _ -> false) onExit
-        |> weave width height pointerState measureFont (renderFlaxCommands fonts images) 0
+        |> weave width height pointerState measureFont renderer 0
 
     loop linen
     0

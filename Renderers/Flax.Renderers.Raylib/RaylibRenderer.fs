@@ -158,7 +158,7 @@ let drawBorders box borderData =
             cornerRadius.BottomLeft,
             90f, 180f, 10, color borderColor )
 
-let DrawRectangle (box: BoundingBox) data =
+let drawRectangle (box: BoundingBox) data =
     data.BackgroundColor
     |> Option.iter (fun bc ->
         let color = color bc
@@ -244,7 +244,7 @@ let renderFlax storedFonts storedImages renderCommand =
 
     match renderCommand.RenderType with
     | Rectangle data ->
-        DrawRectangle box data
+        drawRectangle box data
     | Border borderData ->
         drawBorders box borderData
     | Text data ->
