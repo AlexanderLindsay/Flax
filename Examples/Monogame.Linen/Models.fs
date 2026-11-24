@@ -1,0 +1,27 @@
+namespace Monogame.Linen
+
+open Microsoft.Xna.Framework.Graphics
+
+module Models =
+
+    type GameLoopConfig =
+        {
+            Width: int
+            Height: int
+        }
+    
+    type Model =
+        {
+            DebugFlax: bool
+            Name: string
+        }
+    
+    type Message
+        = ToggleDebug
+        | Quit
+    
+    type Assets =
+        {
+            Images: Map<string, Texture2D>
+            Fonts: Map<string, SpriteFont>
+        }

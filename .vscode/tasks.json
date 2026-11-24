@@ -88,6 +88,19 @@
                 "kind": "build",
                 "isDefault": true
             },
+            "label": "Build-Monogame-Linen-Example",
+            "detail": "Build the example Monogame.Linen.fsproj project using dotnet build",
+            "command": "dotnet build ${workspaceFolder}/Examples/Monogame.Linen/Monogame.Linen.fsproj"
+        },
+        {
+            "type": "shell",
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
             "label": "Build-Flax-Test",
             "detail": "Build the Flax.Test.fsproj project using dotnet build",
             "command": "dotnet build ${workspaceFolder}/Flax.Test/Flax.Test.fsproj"

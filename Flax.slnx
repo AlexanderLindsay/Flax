@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/Examples/">
     <Project Path="Examples/Raylib.Linen/Raylib.Linen.fsproj" />
+    <Project Path="Examples/Monogame.Linen/Monogame.Linen.fsproj" />
     <Project Path="Examples/Shared/Shared.fsproj" />
     <Project Path="Examples/Brutal.Renderer/Brutal.Renderer.fsproj" />
     <Project Path="Examples/Raylib.Renderer/Raylib.Renderer.fsproj" />
