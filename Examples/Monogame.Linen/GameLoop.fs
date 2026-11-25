@@ -17,6 +17,7 @@ module GameLoop =
         let mutable spriteBatch = Unchecked.defaultof<_>
         let mutable assets = 
             {
+                BlankTexture = Unchecked.defaultof<_>
                 Fonts = Map.empty
                 Images = Map.empty
             }
@@ -59,8 +60,12 @@ module GameLoop =
 
             let atkinson = this.Content.Load<SpriteFont>("fonts/AtkinsonHyperlegible")
 
+            let blankTexture = new Texture2D (graphics.GraphicsDevice, 1, 1)
+            blankTexture.SetData<Color> [| Color.White |]
+
             let loadedAssets =
                 {
+                    BlankTexture = blankTexture
                     Fonts = 
                         Map.empty
                         |> Map.add "default" atkinson
@@ -71,6 +76,10 @@ module GameLoop =
                 }
             assets <- loadedAssets
             ()
+        
+        override __.UnloadContent (): unit = 
+            base.UnloadContent()
+            assets.BlankTexture.Dispose()
         
         override __.Update gameTime =
             let deltaTime = gameTime.ElapsedGameTime.TotalSeconds |> float32
@@ -87,7 +96,17 @@ module GameLoop =
 
             graphicsDevice.Clear Color.Black
 
+            let renderContext =
+                {
+                    MissingTexture = 
+                        assets.Images
+                        |> Map.tryFind "default"
+                        |> Option.defaultValue assets.BlankTexture
+                    BlankTexture = assets.BlankTexture
+                    SpriteBatch = spriteBatch
+                }
+
             match linenState with
             | None -> failwith "Game Loop must be setup with Linen"
             | Some linen ->
-                Linen.Funcs.linenDraw spriteBatch linen
+                Linen.Funcs.linenDraw renderContext linen
