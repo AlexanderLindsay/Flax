@@ -895,13 +895,13 @@ type ElementContext (measureFont, pointerState, width, height, options) =
             let clipStart = {
                 Id = { Name = Some "root_clip_start"; SequenceNumber = 0 };
                 RenderType = ScissorStart;
-                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
+                BoundingBox = buildBox x y (float32 finalState.Width) (float32 finalState.Height) 
             }
 
             let clipEnd = {
                 Id = { Name = Some "root_clip_end"; SequenceNumber = 0 };
                 RenderType = ScissorEnd;
-                BoundingBox = { X = x; Y = y; Width = float32 finalState.Width; Height = float32 finalState.Height };
+                BoundingBox = buildBox x y (float32 finalState.Width) (float32 finalState.Height) 
             }
 
             let wrappedWithClip = [clipStart] @ layoutWithDebug @ [clipEnd]

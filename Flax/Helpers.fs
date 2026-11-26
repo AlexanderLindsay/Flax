@@ -10,8 +10,19 @@ let withInEpsilon a b =
     let diff = a - b
     diff < epsilon && diff > -epsilon
 
+let buildBox x y width height =
+    {
+        X = x
+        Y = y
+        Width = width
+        Height = height
+    }
+
 let vec x y =
     new Vector2 (x,y)
+
+let vec3 x y z =
+    new Vector3 (x,y,z)
 
 let defaultToZero v =
     v

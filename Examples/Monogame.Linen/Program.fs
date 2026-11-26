@@ -35,6 +35,7 @@ module Program =
             flaxA [
                 attrs.backgroundColor Colors.Red
                 attrs.pad { All 5us }
+                attrs.cornerRadius { All 2f }
             ] {
                 flaxText [
                     txt.fontColor Colors.Black

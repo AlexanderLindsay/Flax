@@ -22,6 +22,7 @@ module Models =
     
     type Assets =
         {
+            MissingTexture: Texture2D
             BlankTexture: Texture2D
             Images: Map<string, Texture2D>
             Fonts: Map<string, SpriteFont>

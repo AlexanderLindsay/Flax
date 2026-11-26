@@ -17,6 +17,7 @@ module GameLoop =
         let mutable spriteBatch = Unchecked.defaultof<_>
         let mutable assets = 
             {
+                MissingTexture = Unchecked.defaultof<_>
                 BlankTexture = Unchecked.defaultof<_>
                 Fonts = Map.empty
                 Images = Map.empty
@@ -65,6 +66,7 @@ module GameLoop =
 
             let loadedAssets =
                 {
+                    MissingTexture = defaultImage
                     BlankTexture = blankTexture
                     Fonts = 
                         Map.empty
@@ -98,12 +100,11 @@ module GameLoop =
 
             let renderContext =
                 {
-                    MissingTexture = 
-                        assets.Images
-                        |> Map.tryFind "default"
-                        |> Option.defaultValue assets.BlankTexture
+                    MissingTexture = assets.MissingTexture
                     BlankTexture = assets.BlankTexture
                     SpriteBatch = spriteBatch
+                    Fonts = assets.Fonts
+                    Images = assets.Images
                 }
 
             match linenState with
