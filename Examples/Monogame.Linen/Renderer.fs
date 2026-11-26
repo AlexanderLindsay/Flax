@@ -232,8 +232,8 @@ module Renderer =
         | true ->
             let startAngle = 0f
             let endAngle = 360f
-            let segments = 4
-            let stepLength = endAngle - startAngle / (float32 segments)
+            let segments = 16
+            let stepLength = (endAngle - startAngle) / (float32 segments)
 
             let size = 2f * radius
 
@@ -288,8 +288,8 @@ module Renderer =
                     for i in 0 .. segments do
                         let offset = i * 2
                         yield 0
-                        yield offset
                         yield offset + 1
+                        yield offset + 2
                 }
                 |> Seq.toList
             
@@ -321,7 +321,7 @@ module Renderer =
             let topLeftCorner = buildCircleVerticesIndices tlCenter tlRadius color
 
             let trRadius = rectData.CornerRadius.TopRight
-            let trCenter = vec (box.X - trRadius) (box.Y + trRadius)
+            let trCenter = vec (box.X + box.Width - trRadius) (box.Y + trRadius)
             let topRightCorner = buildCircleVerticesIndices trCenter trRadius color
 
             let blRadius = rectData.CornerRadius.BottomLeft
@@ -329,7 +329,7 @@ module Renderer =
             let bottomLeftCorner = buildCircleVerticesIndices blCenter blRadius color
 
             let brRadius = rectData.CornerRadius.BottomLeft
-            let brCenter = vec (box.X - brRadius) (box.Y + box.Height - blRadius)
+            let brCenter = vec (box.X + box.Width - brRadius) (box.Y + box.Height - blRadius)
             let bottomRightCorner = buildCircleVerticesIndices brCenter brRadius color
 
             // draw edge rectangles
@@ -383,7 +383,9 @@ module Renderer =
             let renderTarget = new RenderTarget2D(graphicsDevice, int size.X, int size.Y)
             graphicsDevice.SetRenderTarget(renderTarget)
             graphicsDevice.Clear Color.Transparent
-            spriteBatch.Begin(blendState = BlendState.NonPremultiplied)
+            spriteBatch.Begin(
+                rasterizerState = new RasterizerState ( MultiSampleAntiAlias = false )
+            )
             spriteBatch.DrawString(font, data.Text, new Vector2(0f, 0f), Color.White)
             spriteBatch.End()
             spriteBatch.GraphicsDevice.SetRenderTarget(null)
