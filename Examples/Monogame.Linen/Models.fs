@@ -1,11 +1,13 @@
 namespace Monogame.Linen
 
 open Microsoft.Xna.Framework.Graphics
+open Microsoft.Xna.Framework.Input
 
 module Models =
 
     type GameLoopConfig =
         {
+            Title: string
             Width: int
             Height: int
         }
@@ -26,4 +28,12 @@ module Models =
             BlankTexture: Texture2D
             Images: Map<string, Texture2D>
             Fonts: Map<string, SpriteFont>
+        }
+    
+    type Inputs =
+        {
+            LastKeyboardState: KeyboardState
+            KeyboardState: KeyboardState
+            LastMouseState: MouseState
+            MouseState: MouseState
         }

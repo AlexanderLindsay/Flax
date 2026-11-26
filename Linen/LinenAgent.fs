@@ -14,7 +14,7 @@ module LinenAgent =
             ) ([],[])
         (viewables, listeners)
 
-    type LinenLoopState<'d> (data: 'd) =
+    type LinenLoopState<'d, 'l> (data: 'd) =
         static let init custom =
             {
                 Flax = {
@@ -65,7 +65,7 @@ module LinenAgent =
             |> messageLoop 
         )
 
-        member _.SetLinenView linenView = 
+        member _.SetLinenView (linenView: LinenView<'d, 'l>) = 
             agent.Post <| SetLinenView linenView
 
         member _.SetCustomData data = 

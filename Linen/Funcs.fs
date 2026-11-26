@@ -10,9 +10,9 @@ open Flax.ElementContextModels
 open Flax.ElementContext
 open Flax.Attributes.Models
 
-type LinenState<'c, 'd> =
+type LinenState<'c, 'd, 'l> =
     {
-        Agent: LinenLoopState<'d>
+        Agent: LinenLoopState<'d, 'l>
         Renderer: 'c -> RenderCommand list -> unit
         ElementContext: ElementContext
     }
@@ -29,7 +29,7 @@ module Funcs =
         |> build elementContext location debug
         |> rendererFunc
 
-    let weave width height (pointerState: ImmediatePointerState) measureFont renderer data (program: Program<_,_,_,LinenView<'d>>) =
+    let weave width height (pointerState: ImmediatePointerState) measureFont renderer data (program: Program<_,_,_,LinenView<'d, 'l>>) =
         let currentPointerState =
             {
                 Position = pointerState.Position
@@ -39,7 +39,7 @@ module Funcs =
 
         let linen =
             {
-                Agent = new LinenLoopState<'d> (data)
+                Agent = new LinenLoopState<'d, 'l> (data)
                 Renderer = renderer
                 ElementContext = elementContext width height measureFont currentPointerState
             }
@@ -54,13 +54,13 @@ module Funcs =
 
         linen
     
-    let linenUpdate linen pointerState scrollState =
+    let linenUpdate linen pointerState scrollState inputState =
         linen.ElementContext.UpdatePointerState pointerState
         linen.ElementContext.UpdateMouseScroll scrollState.WheelDelta scrollState.TimeDelta
 
         linen.Agent.GetListeners ()
         |> List.iter (fun listener ->
-            if listener.Listen () then listener.OnRespond ()
+            if listener.Listen inputState then listener.OnRespond inputState
         )
     
     let linenDraw rendererContext linen =

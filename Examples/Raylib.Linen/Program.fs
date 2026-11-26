@@ -150,7 +150,7 @@ let loop linen=
         | false ->
             let mouse = getImmediatePointerState ()
             let scroll = getScrollState ()
-            linenUpdate linen mouse scroll
+            linenUpdate linen mouse scroll ()
 
             Raylib.BeginDrawing ()
             Raylib.ClearBackground (Color.White)

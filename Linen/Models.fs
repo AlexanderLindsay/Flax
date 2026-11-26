@@ -5,16 +5,16 @@ open Flax.ElementBuilder
 
 module Models =
 
-    type LinenItem<'d> =
+    type LinenItem<'d, 'l> =
         | Viewable of LinenViewable<'d>
-        | InputListener of LinenListener
+        | InputListener of LinenListener<'l>
     and LinenViewable<'d> =
         | DrawBefore of ('d -> unit)
         | DrawAfter of ('d -> unit)
-    and LinenListener =
+    and LinenListener<'l> =
         {
-            Listen: unit -> bool
-            OnRespond: unit -> unit
+            Listen: 'l -> bool
+            OnRespond: 'l -> unit
         }
     
     type FlaxViewInfo =
@@ -24,18 +24,18 @@ module Models =
             Coor: Vector2 option;
         }
     
-    type LinenView<'d> =
+    type LinenView<'d,'l> =
         {
             Flax: FlaxViewInfo
-            Items: LinenItem<'d> list
+            Items: LinenItem<'d,'l> list
         }
 
-    type LinenLoopModel<'d> =
+    type LinenLoopModel<'d, 'l> =
         {
             Flax: FlaxViewInfo
             CustomData: 'd
             Viewables: LinenViewable<'d> list
-            Listeners: LinenListener list
+            Listeners: LinenListener<'l> list
         }
     
     type LinenDrawInfo<'d> =
@@ -45,11 +45,11 @@ module Models =
             Viewables: LinenViewable<'d> list
         }
 
-    type LinenMessage<'d>
-        = SetLinenView of LinenView<'d>
+    type LinenMessage<'d, 'l>
+        = SetLinenView of LinenView<'d, 'l>
         | SetCustomData of 'd
         | GetDrawingInfo of AsyncReplyChannel<LinenDrawInfo<'d>>
-        | GetListeners of AsyncReplyChannel<LinenListener list>
+        | GetListeners of AsyncReplyChannel<LinenListener<'l> list>
     
     type ScrollState =
         {

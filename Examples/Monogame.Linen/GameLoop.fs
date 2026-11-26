@@ -1,7 +1,6 @@
 namespace Monogame.Linen
 
 open Microsoft.Xna.Framework
-open Microsoft.Xna.Framework.Input
 open Microsoft.Xna.Framework.Graphics
 
 open Models
@@ -9,7 +8,7 @@ open Funcs
 
 module GameLoop =
 
-    type GameLoop<'d> (config: GameLoopConfig, initialMouseState: MouseState) as this =
+    type GameLoop<'d> (config: GameLoopConfig, initialInputs: Inputs) as this =
         inherit Game ()
 
         let graphics = new GraphicsDeviceManager (this)
@@ -25,21 +24,10 @@ module GameLoop =
 
         let mutable linenState = None
 
-        let mutable previousMouseState = initialMouseState
+        let mutable inputs = 
+            initialInputs
 
-        do
-            graphics.PreferredBackBufferWidth <- config.Width
-            graphics.PreferredBackBufferHeight <- config.Height
-            graphics.ApplyChanges ()
-            graphics.PreferredBackBufferWidth <- config.Width
-            graphics.PreferredBackBufferHeight <- config.Height
-            graphics.ApplyChanges ()
-
-            this.IsMouseVisible <- true
-
-            graphics.SynchronizeWithVerticalRetrace <- true
-        
-        member __.SetLinen<'d> (linen: Linen.LinenState<MonogameRendererContext, 'd>) =
+        member __.SetLinen<'d> (linen: Linen.LinenState<MonogameRendererContext, 'd, Inputs>) =
             linenState <- Some linen
         
         member __.MeasureFont (fontId, (text: string)) =
@@ -51,6 +39,20 @@ module GameLoop =
             )
             |> Option.defaultValue (0f, 0f)
         
+        override __.Initialize (): unit = 
+            this.Window.Title <- config.Title
+
+            graphics.IsFullScreen <- false
+            graphics.PreferredBackBufferWidth <- config.Width
+            graphics.PreferredBackBufferHeight <- config.Height
+            graphics.ApplyChanges ()
+
+            this.IsMouseVisible <- true
+
+            graphics.SynchronizeWithVerticalRetrace <- true
+
+            base.Initialize()
+
         override __.LoadContent () =
             spriteBatch <- new SpriteBatch (graphics.GraphicsDevice)
 
@@ -86,11 +88,13 @@ module GameLoop =
         override __.Update gameTime =
             let deltaTime = gameTime.ElapsedGameTime.TotalSeconds |> float32
 
+            inputs <- buildInputs (Some inputs)
+
             match linenState with
             | None -> failwith "Game Loop must be setup with Linen"
             | Some linen ->
-                let currentMouse, pointer, scroll = buildMouse previousMouseState deltaTime
-                Linen.Funcs.linenUpdate linen pointer scroll
+                let pointer, scroll = buildMouse inputs deltaTime
+                Linen.Funcs.linenUpdate linen pointer scroll inputs
             ()
         
         override __.Draw gameTime =

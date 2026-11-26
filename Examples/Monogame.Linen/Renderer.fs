@@ -111,10 +111,8 @@ module Renderer =
     let addVertices textureKey (vertices: VertexPositionColorTexture list) (relativeIndices: int list) state =
         match state.CurrentBatch.TextureKey = textureKey with
         | true ->
-            let currentBatch = 
-                state.CurrentBatch
-                |> addToBatch state.Transformation vertices relativeIndices
-            { state with CurrentBatch = currentBatch }
+            state
+            |> addToCurrentBatch state.Transformation vertices relativeIndices
         | false ->
             state
             |> newBatch
@@ -222,78 +220,253 @@ module Renderer =
     
     let multi x y =
         x * y
+    
+    let buildCircumferenceSectionVertices (center: System.Numerics.Vector2) radius startAngle endAngle segments color =
+        let stepLength = (endAngle - startAngle) / (float32 segments)
+        let size = 2f * radius
+
+        let circlePoints =
+            seq {
+                for i in 0 .. segments do
+                    let angle = float32 i * stepLength
+
+                    let x1 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi radius
+                    let y1 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi radius
+                    yield (x1, y1)
+                    let x2 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi radius
+                    let y2 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi radius
+                    yield (x2, y2)
+            }
+            |> Seq.map (fun (x,y) ->
+                (center.X + x, center.Y + y)
+            )
+            |> Seq.toList
+
+        circlePoints
+        |> List.map (fun (x,y) ->
+            let u = 0.5f + (x - center.X) / size
+            let v = 0.5f + (y - center.Y) / size
+            new VertexPositionColorTexture(
+                vec3 x y 0f,
+                (mgColor >> packColor) color, 
+                vec u v)
+        )
+    
+    let buildRingSectionVerticesIndices (center: System.Numerics.Vector2) innerRadius outerRadius startAngle endAngle segments color =
+        let stepLength = (endAngle - startAngle) / (float32 segments)
+
+        let ringPoints =
+            seq {
+                for i in 0 .. segments do
+                    let angle = float32 i * stepLength
+
+                    let ix1 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi innerRadius
+                    let iy1 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi innerRadius
+
+                    let ix2 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi innerRadius
+                    let iy2 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi innerRadius
+
+                    let ox1 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi outerRadius
+                    let oy1 =
+                        angle
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi outerRadius
+
+                    let ox2 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> cos
+                        |> multi outerRadius
+                    let oy2 =
+                        angle + stepLength
+                        |> System.Single.DegreesToRadians 
+                        |> sin
+                        |> multi outerRadius
+
+                    yield (ix1, iy1)
+                    yield (ix2, iy2)
+                    yield (ox1, oy1)
+                    yield (ox2, oy2)
+            }
+            |> Seq.map (fun (x,y) ->
+                (center.X + x, center.Y + y)
+            )
+            |> Seq.toList
+        
+        let verts = 
+            ringPoints
+            |> List.map (fun (x,y) ->
+                new VertexPositionColorTexture(
+                    vec3 x y 0f,
+                    (mgColor >> packColor) color, 
+                    vec 0f 0f)
+            )
+        
+        let indices =
+            seq {
+                for i in 0 .. segments do
+                    let offset = i * 4
+                    (*
+                        0: inner 1
+                        1: inner 2
+                        2: outer 1
+                        3: outer 2
+
+                        triangle 1: i1 - i2 - o1 / 0 1 2
+                        triangle 2: i2 - o2 - o1 / 1 3 2
+                    *)
+                    yield offset
+                    yield offset + 1
+                    yield offset + 2
+
+                    yield offset + 1
+                    yield offset + 3
+                    yield offset + 2
+            }
+            |> Seq.toList
+        
+        verts, indices
 
     let buildCircleVerticesIndices (center: System.Numerics.Vector2) radius color =
+        let startAngle = 0f
+        let endAngle = 360f
+        let segments = 16
 
-        let hasRadius = radius > 0f
+        let circumference =
+            buildCircumferenceSectionVertices center radius startAngle endAngle segments color
+        
+        let cU = 0.5f
+        let cV = 0.5f
+        let centerVert =
+            new VertexPositionColorTexture(
+                vec3 center.X center.Y 0f,
+                (mgColor >> packColor) color, 
+                vec cU cV)
+        
+        let vertices =
+            [
+                centerVert
+            ] @ circumference
+        
+        let indices =
+            seq {
+                for i in 0 .. segments do
+                    let offset = i * 2
+                    yield 0
+                    yield offset + 1
+                    yield offset + 2
+            }
+            |> Seq.toList
+        
+        vertices, indices
 
-        match hasRadius with
-        | false -> [], []
-        | true ->
-            let startAngle = 0f
-            let endAngle = 360f
-            let segments = 16
-            let stepLength = (endAngle - startAngle) / (float32 segments)
+    type Horizontal
+        = Left
+        | Right
+    
+    type Vertical
+        = Top
+        | Bottom
 
-            let size = 2f * radius
-
-            let circlePoints =
-                seq {
-                    for i in 0 .. segments do
-                        let angle = float32 i * stepLength
-
-                        let x1 =
-                            angle + stepLength
-                            |> System.Single.DegreesToRadians 
-                            |> cos
-                            |> multi radius
-                        let y1 =
-                            angle + stepLength
-                            |> System.Single.DegreesToRadians 
-                            |> sin
-                            |> multi radius
-                        yield (x1, y1)
-                        let x2 =
-                            angle
-                            |> System.Single.DegreesToRadians 
-                            |> cos
-                            |> multi radius
-                        let y2 =
-                            angle
-                            |> System.Single.DegreesToRadians 
-                            |> sin
-                            |> multi radius
-                        yield (x2, y2)
-                }
-                |> Seq.map (fun (x,y) ->
-                    (center.X + x, center.Y + y)
-                )
-                |> Seq.toList
+    let buildRoundedCorner box radius color vertical horizontal =
+        match radius <= 0f with
+        | true -> [], []
+        | false ->
+            let cx =
+                match horizontal with
+                | Left -> box.X + radius
+                | Right -> box.X + box.Width - radius
             
-            let vertices =
-                [
-                    (center.X, center.Y)
-                ] @ circlePoints
-                |> List.map (fun (x,y) ->
-                    let u = 0.5f + (x - center.X) / size
-                    let v = 0.5f + (y - center.Y) / size
-                    new VertexPositionColorTexture(
-                        vec3 x y 0f,
-                        (mgColor >> packColor) color, 
-                        vec u v)
-                )
-            
-            let indices =
-                seq {
-                    for i in 0 .. segments do
-                        let offset = i * 2
-                        yield 0
-                        yield offset + 1
-                        yield offset + 2
-                }
-                |> Seq.toList
-            
-            vertices, indices
+            let cy =
+                match vertical with
+                | Top -> box.Y + radius
+                | Bottom -> box.Y + box.Height - radius
+
+            let center = vec cx cy
+            buildCircleVerticesIndices center radius color
+    
+    let addRoundedRectVerticesIndices (box: Models.BoundingBox) (radii: Attributes.Models.CornerRadius) color textureKey  state =
+
+        let add s (v, i) =
+            s
+            |> addVertices textureKey v i
+
+        seq {
+            // draw circles in corners
+            let tlRadius = radii.TopLeft
+            yield buildRoundedCorner box tlRadius color Top Left
+
+            let trRadius = radii.TopRight
+            yield buildRoundedCorner box trRadius color Top Right
+
+            let blRadius = radii.BottomLeft
+            yield buildRoundedCorner box blRadius color Bottom Left
+
+            let brRadius = radii.BottomLeft
+            yield buildRoundedCorner box brRadius color Bottom Right 
+
+            // draw edge rectangles
+            let topRectHeight = max tlRadius trRadius
+            let bottomRectHeight = max blRadius brRadius
+            let leftRectWidth = max tlRadius blRadius
+            let rightRectWidth = max trRadius brRadius
+
+            let topRectBox = buildBox (box.X + tlRadius) box.Y (box.Width - tlRadius - trRadius) topRectHeight
+            yield buildRectVerticesIndices topRectBox color
+
+            let bottomRectBox = buildBox (box.X + blRadius) (box.Y + box.Height - bottomRectHeight) (box.Width - blRadius - brRadius) bottomRectHeight
+            yield buildRectVerticesIndices bottomRectBox color
+
+            let leftRectBox = buildBox box.X (box.Y + tlRadius) leftRectWidth (box.Height - tlRadius - blRadius)
+            yield buildRectVerticesIndices leftRectBox color
+
+            let rightRectBox = buildBox (box.X + box.Width - rightRectWidth) (box.Y + trRadius) rightRectWidth (box.Height - trRadius - brRadius)
+            yield buildRectVerticesIndices rightRectBox color
+
+            // draw center
+            let centerTopLeftX = box.X + tlRadius
+            let centerTopLeftY = box.Y + tlRadius
+            let centerBox = buildBox centerTopLeftX centerTopLeftY (box.Width - leftRectWidth - rightRectWidth) (box.Height - topRectHeight - bottomRectHeight)
+            yield buildRectVerticesIndices centerBox color
+        }
+        |> Seq.fold add state
 
     let drawRectangle state box (rectData: RectangleData) =
 
@@ -314,60 +487,73 @@ module Renderer =
             state
             |> addVertices "blank" vertices indices
         | true ->
+            state
+            |> addRoundedRectVerticesIndices box rectData.CornerRadius color "blank"
+    
+    let drawBorder state box data =
+        let border = data.Borders
+        let corners = data.CornerRadius
+        let color = border.BorderColor
 
-            // draw circles in corners
-            let tlRadius = rectData.CornerRadius.TopLeft
-            let tlCenter = vec (box.X + tlRadius) (box.Y + tlRadius)
-            let topLeftCorner = buildCircleVerticesIndices tlCenter tlRadius color
+        let left = border.LeftBorder |> float32
+        let right = border.RightBorder |> float32
+        let top = border.TopBorder |> float32
+        let bottom = border.BottomBorder |> float32
 
-            let trRadius = rectData.CornerRadius.TopRight
-            let trCenter = vec (box.X + box.Width - trRadius) (box.Y + trRadius)
-            let topRightCorner = buildCircleVerticesIndices trCenter trRadius color
-
-            let blRadius = rectData.CornerRadius.BottomLeft
-            let blCenter = vec (box.X + blRadius) (box.Y + box.Height - blRadius)
-            let bottomLeftCorner = buildCircleVerticesIndices blCenter blRadius color
-
-            let brRadius = rectData.CornerRadius.BottomLeft
-            let brCenter = vec (box.X + box.Width - brRadius) (box.Y + box.Height - blRadius)
-            let bottomRightCorner = buildCircleVerticesIndices brCenter brRadius color
-
-            // draw edge rectangles
-            let topRectHeight = max tlRadius trRadius
-            let topRectBox = buildBox (box.X + tlRadius) box.Y (box.Width - tlRadius - trRadius) topRectHeight
-            let topRect = buildRectVerticesIndices topRectBox color
-
-            let bottomRectHeight = max blRadius brRadius
-            let bottomRectBox = buildBox (box.X + blRadius) (box.Y + box.Height - bottomRectHeight) (box.Width - blRadius - brRadius) bottomRectHeight
-            let bottomRect = buildRectVerticesIndices bottomRectBox color
-
-            let leftRectWidth = max tlRadius blRadius
-            let leftRectBox = buildBox box.X (box.Y + tlRadius) leftRectWidth (box.Height - tlRadius - blRadius)
-            let leftRect = buildRectVerticesIndices leftRectBox color
-
-            let rightRectWidth = max trRadius brRadius
-            let rightRectBox = buildBox (box.X + box.Width - rightRectWidth) (box.Y + trRadius) rightRectWidth (box.Height - trRadius - brRadius)
-            let rightRect = buildRectVerticesIndices rightRectBox color
-
-            // draw center
-            let centerBox = buildBox tlCenter.X tlCenter.Y (box.Width - leftRectWidth - rightRectWidth) (box.Height - topRectHeight - bottomRectHeight)
-            let centerRect = buildRectVerticesIndices centerBox color
-
-            let add (v,i) state =
-                state
+        match color = ColorModule.Colors.Transparent with
+        | true -> state // don't draw borders if transparent
+        | false ->
+            let add s (v,i) =
+                s
                 |> addVertices "blank" v i
 
-            state
-            |> add topLeftCorner
-            |> add topRightCorner
-            |> add bottomLeftCorner
-            |> add bottomRightCorner
-            |> add topRect
-            |> add bottomRect
-            |> add leftRect
-            |> add rightRect
-            |> add centerRect
+            let vertInds = 
+                seq {
+                    if left > 0f then
+                        yield buildRectVerticesIndices (buildBox box.X (box.Y + corners.TopLeft) left (box.Height - corners.TopLeft - corners.BottomLeft)) color
+                    if right > 0f then
+                        yield buildRectVerticesIndices (buildBox (box.X + box.Width - right) (box.Y + corners.TopRight) right (box.Height - corners.TopRight - corners.BottomRight)) color
+                    if top > 0f then
+                        yield buildRectVerticesIndices (buildBox (box.X + corners.TopLeft) box.Y (box.Width - corners.TopLeft - corners.TopRight) top) color
+                    if bottom > 0f then
+                        yield buildRectVerticesIndices (buildBox (box.X + corners.BottomLeft) (box.Y + box.Height - bottom) (box.Width - corners.BottomLeft - corners.BottomRight) bottom) color
+                    if corners.TopLeft > 0f then
+                        yield buildRingSectionVerticesIndices (vec (box.X + corners.TopLeft) (box.Y + corners.TopLeft)) 
+                            (corners.TopLeft - (float32 top)) corners.TopLeft
+                            180f 270f 10 color
+                    if corners.TopRight > 0f then
+                        yield buildRingSectionVerticesIndices (vec (box.X + box.Width - corners.TopRight) (box.Y + corners.TopRight)) 
+                            (corners.TopRight - (float32 top)) corners.TopRight
+                            270f 360f 10 color
+                    if corners.BottomLeft > 0f then
+                        yield buildRingSectionVerticesIndices (vec (box.X + corners.BottomLeft) (box.Y + box.Height - corners.BottomLeft)) 
+                            (corners.BottomLeft - (float32 bottom)) corners.BottomLeft
+                            90f 180f 10 color
+                    if corners.BottomRight > 0f then
+                        yield buildRingSectionVerticesIndices (vec (box.X + box.Width - corners.BottomRight) (box.Y + box.Height - corners.BottomLeft)) 
+                            (corners.BottomRight - (float32 bottom)) corners.BottomRight
+                            0f 90f 10 color
+                }
+            
+            vertInds
+            |> Seq.fold add state
     
+    let drawImage context state box data =
+        let color = 
+            data.ImageTint
+            |> Option.defaultValue ColorModule.Colors.White
+
+        let image =
+            context.Images
+            |> Map.tryFind data.ImageId
+            |> Option.defaultValue context.MissingTexture
+
+        let vertices, indices = buildRectVerticesIndices box color
+        
+        state
+        |> addTexture false data.ImageId image
+        |> addVertices data.ImageId vertices indices
+
     let drawText context state box data =
         let spriteBatch = context.SpriteBatch
         let graphicsDevice = spriteBatch.GraphicsDevice
@@ -407,12 +593,12 @@ module Renderer =
         match cmd.RenderType with
         | Rectangle data ->
             drawRectangle state box data
-        | Border borderData ->
-            state
+        | Border data ->
+            drawBorder state box data
         | Text data ->
             drawText context state box data
         | Image img ->
-            state
+            drawImage context state box img
         | CustomDisplay data ->
             data.Handler box
             state
