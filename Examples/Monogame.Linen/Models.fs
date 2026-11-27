@@ -28,6 +28,10 @@ module Models =
             BlankTexture: Texture2D
             Images: Map<string, Texture2D>
             Fonts: Map<string, SpriteFont>
+            DefaultRasterizerState: RasterizerState
+            TextRasterizerState: RasterizerState
+            ScissorRasterizerState: RasterizerState
+            VertexEffect: BasicEffect
         }
     
     type Inputs =

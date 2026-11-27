@@ -14,6 +14,10 @@ type MonogameRendererContext =
         SpriteBatch: SpriteBatch
         Fonts: Map<string, SpriteFont>
         Images: Map<string, Texture2D>
+        DefaultRasterizerState: RasterizerState
+        TextRasterizerState: RasterizerState
+        ScissorRasterizerState: RasterizerState
+        VertexEffect: BasicEffect
     }
 
 type Batch
@@ -44,6 +48,21 @@ type RenderInfo =
     }
 
 module Renderer =
+
+    let setupRasterizers () =
+        let defaultRasterizerState = new RasterizerState (ScissorTestEnable = false, CullMode = CullMode.None)
+        let textRasterizerState = new RasterizerState (MultiSampleAntiAlias = false, ScissorTestEnable = true)
+        let scissorRasterizerState = new RasterizerState (ScissorTestEnable = true, CullMode = CullMode.None)
+
+        defaultRasterizerState, textRasterizerState, scissorRasterizerState
+    
+    let setupVertexEffect graphicsDevice =
+        let basicEffect = new BasicEffect(graphicsDevice)
+        basicEffect.VertexColorEnabled <- true
+        basicEffect.LightingEnabled <- false
+        basicEffect.TextureEnabled <- true
+        basicEffect.FogEnabled <- false
+        basicEffect
 
     let getBatches state =
         state.Batches
@@ -140,7 +159,7 @@ module Renderer =
     let boxToRec box =
         new Rectangle (int box.X, int box.Y, int box.Width, int box.Height)
 
-    let renderVertexBatch graphicsDevice missingTexture textures batch =
+    let renderVertexBatch (basicEffect: BasicEffect) (graphicsDevice: GraphicsDevice) missingTexture textures batch =
         let indicesCount = batch.Indices.Length
         let texture =
             textures
@@ -149,28 +168,18 @@ module Renderer =
 
         match indicesCount with
         | ic when ic > 0 ->
-            let basicEffect = new BasicEffect(graphicsDevice)
-            basicEffect.VertexColorEnabled <- true
-            basicEffect.LightingEnabled <- false
-            basicEffect.TextureEnabled <- true
-            basicEffect.FogEnabled <- false
             basicEffect.Texture <- texture
-
-            graphicsDevice.BlendState <- BlendState.NonPremultiplied
-            graphicsDevice.DepthStencilState <- DepthStencilState.None
-            graphicsDevice.RasterizerState <- RasterizerState.CullNone
-            graphicsDevice.SamplerStates[0] <- SamplerState.LinearWrap
 
             basicEffect.CurrentTechnique.Passes[0].Apply()
 
-            let vertexBuffer = new VertexBuffer(graphicsDevice, VertexPositionColorTexture.VertexDeclaration, 2048, BufferUsage.WriteOnly);
+            let vertexBuffer = new VertexBuffer(graphicsDevice, VertexPositionColorTexture.VertexDeclaration, batch.Vertices.Length, BufferUsage.WriteOnly);
             vertexBuffer.SetData(
                 batch.Vertices
                 |> List.toArray
             )
             graphicsDevice.SetVertexBuffer(vertexBuffer)
 
-            let indexBuffer = new IndexBuffer(graphicsDevice, IndexElementSize.ThirtyTwoBits, 2048, BufferUsage.WriteOnly)
+            let indexBuffer = new IndexBuffer(graphicsDevice, IndexElementSize.ThirtyTwoBits, batch.Indices.Length, BufferUsage.WriteOnly)
             indexBuffer.SetData (
                 batch.Indices
                 |> List.toArray
@@ -179,21 +188,28 @@ module Renderer =
 
             let count = indicesCount / 3 // 3 indices per triangle
             graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, count)
+
+            vertexBuffer.Dispose()
+            indexBuffer.Dispose()
         | _ -> ()
     
-    let renderBatch (spriteBatch: SpriteBatch) missingTexture textures batch =
+    let renderBatch (context: MonogameRendererContext) textures batch =
+        let spriteBatch = context.SpriteBatch
+        let missingTexture = context.MissingTexture
+
         let graphicsDevice = spriteBatch.GraphicsDevice
+
         match batch with
         | ClipStart rect ->
             graphicsDevice.ScissorRectangle <- rect
-            graphicsDevice.RasterizerState <- new RasterizerState (ScissorTestEnable = true)
+            graphicsDevice.RasterizerState <- context.ScissorRasterizerState
         | ClipEnd ->
-            graphicsDevice.RasterizerState <- new RasterizerState (ScissorTestEnable = false)
+            graphicsDevice.RasterizerState <- context.DefaultRasterizerState
         | VertexBatch vb ->
-            renderVertexBatch graphicsDevice missingTexture textures vb
+            renderVertexBatch context.VertexEffect graphicsDevice missingTexture textures vb
         | TextBatch tb ->
             spriteBatch.Begin(
-                rasterizerState = new RasterizerState ( MultiSampleAntiAlias = false )
+                rasterizerState = context.TextRasterizerState
             )
             spriteBatch.DrawString(tb.Font, tb.Text,tb.Position, tb.Color)
             spriteBatch.End()
@@ -205,7 +221,7 @@ module Renderer =
         
         state'
         |> getBatches
-        |> List.iter (renderBatch context.SpriteBatch context.MissingTexture state.Textures)
+        |> List.iter (renderBatch context state.Textures)
 
         state'
 
@@ -614,6 +630,8 @@ module Renderer =
 
         let viewport = context.SpriteBatch.GraphicsDevice.Viewport
         let transformation = Matrix.CreateOrthographicOffCenter(0f, (float32 viewport.Width), (float32 viewport.Height), 0f, 0f, 1f)
+
+        context.SpriteBatch.GraphicsDevice.RasterizerState <- context.DefaultRasterizerState
 
         let state =
             {

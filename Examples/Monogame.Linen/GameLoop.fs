@@ -20,6 +20,10 @@ module GameLoop =
                 BlankTexture = Unchecked.defaultof<_>
                 Fonts = Map.empty
                 Images = Map.empty
+                DefaultRasterizerState = Unchecked.defaultof<_>
+                TextRasterizerState = Unchecked.defaultof<_>
+                ScissorRasterizerState = Unchecked.defaultof<_>
+                VertexEffect = Unchecked.defaultof<_>
             }
 
         let mutable linenState = None
@@ -65,6 +69,11 @@ module GameLoop =
             let blankTexture = new Texture2D (graphics.GraphicsDevice, 1, 1)
             blankTexture.SetData<Color> [| Color.White |]
 
+            let defaultRasterizerState, textRasterizerState, scissorRasterizerState 
+                = Renderer.setupRasterizers ()
+            
+            let vertexEffect = Renderer.setupVertexEffect graphics.GraphicsDevice
+
             let loadedAssets =
                 {
                     MissingTexture = defaultImage
@@ -76,6 +85,10 @@ module GameLoop =
                         Map.empty
                         |> Map.add "default" defaultImage
                         |> Map.add "bird" bird
+                    DefaultRasterizerState = defaultRasterizerState
+                    TextRasterizerState = textRasterizerState
+                    ScissorRasterizerState = scissorRasterizerState
+                    VertexEffect = vertexEffect
                 }
             assets <- loadedAssets
             ()
@@ -83,6 +96,10 @@ module GameLoop =
         override __.UnloadContent (): unit = 
             base.UnloadContent()
             assets.BlankTexture.Dispose()
+            assets.DefaultRasterizerState.Dispose()
+            assets.TextRasterizerState.Dispose()
+            assets.ScissorRasterizerState.Dispose()
+            assets.VertexEffect.Dispose()
         
         override __.Update gameTime =
             let deltaTime = gameTime.ElapsedGameTime.TotalSeconds |> float32
@@ -108,6 +125,10 @@ module GameLoop =
                     SpriteBatch = spriteBatch
                     Fonts = assets.Fonts
                     Images = assets.Images
+                    DefaultRasterizerState = assets.DefaultRasterizerState
+                    TextRasterizerState = assets.TextRasterizerState
+                    ScissorRasterizerState = assets.ScissorRasterizerState
+                    VertexEffect = assets.VertexEffect
                 }
 
             match linenState with

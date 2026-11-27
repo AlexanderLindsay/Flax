@@ -23,11 +23,20 @@ module Funcs =
         }
     
     let buildMouseScroll (current: MouseState) (previous: MouseState) time =
-        let x = current.HorizontalScrollWheelValue - previous.HorizontalScrollWheelValue
-        let y = current.ScrollWheelValue - previous.ScrollWheelValue
+        //scale is just by feel, might need a better way to do this
+        let scale v = 
+            float32 v * 0.05f
+
+        let x = 
+            current.HorizontalScrollWheelValue - previous.HorizontalScrollWheelValue
+            |> scale
+
+        let y = 
+            current.ScrollWheelValue - previous.ScrollWheelValue
+            |> scale
 
         {
-            WheelDelta = vec (float32 x) (float32 y)
+            WheelDelta = vec x y
             TimeDelta = time
         }
     
@@ -54,6 +63,6 @@ module Funcs =
             { 
                 LastKeyboardState = prior.KeyboardState
                 KeyboardState = keyboard
-                LastMouseState = prior.LastMouseState
+                LastMouseState = prior.MouseState
                 MouseState = mouse
             }

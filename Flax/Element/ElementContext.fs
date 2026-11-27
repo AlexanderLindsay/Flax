@@ -510,10 +510,13 @@ let propagateHeightsUpwards tree =
     ) tree
 
 let clampScrollOffset eso =
+    //slippage is extra space on the edges of the scroll
+    let slippage = 60f
+
     let widthDiff =
-        if eso.ClipHorizontal then eso.ContentDimensions.Width - eso.ScrollContainerDimensions.Width else 0f
+        if eso.ClipHorizontal then (eso.ContentDimensions.Width + slippage) - eso.ScrollContainerDimensions.Width else 0f
     let heightDiff =
-        if eso.ClipVertical then eso.ContentDimensions.Height - eso.ScrollContainerDimensions.Height else 0f
+        if eso.ClipVertical then (eso.ContentDimensions.Height + slippage) - eso.ScrollContainerDimensions.Height else 0f
     
     let maxWidthOffset = max 0f widthDiff
     let maxHeightOffset = max 0f heightDiff
