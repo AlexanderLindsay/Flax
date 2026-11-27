@@ -3,6 +3,7 @@ namespace Monogame.Linen
 open Microsoft.Xna.Framework
 open Microsoft.Xna.Framework.Graphics
 
+open Flax.Renderers.Monogame
 open Models
 open Funcs
 
@@ -22,7 +23,6 @@ module GameLoop =
                 Images = Map.empty
                 DefaultRasterizerState = Unchecked.defaultof<_>
                 TextRasterizerState = Unchecked.defaultof<_>
-                ScissorRasterizerState = Unchecked.defaultof<_>
                 VertexEffect = Unchecked.defaultof<_>
             }
 
@@ -69,7 +69,7 @@ module GameLoop =
             let blankTexture = new Texture2D (graphics.GraphicsDevice, 1, 1)
             blankTexture.SetData<Color> [| Color.White |]
 
-            let defaultRasterizerState, textRasterizerState, scissorRasterizerState 
+            let defaultRasterizerState, textRasterizerState 
                 = Renderer.setupRasterizers ()
             
             let vertexEffect = Renderer.setupVertexEffect graphics.GraphicsDevice
@@ -87,7 +87,6 @@ module GameLoop =
                         |> Map.add "bird" bird
                     DefaultRasterizerState = defaultRasterizerState
                     TextRasterizerState = textRasterizerState
-                    ScissorRasterizerState = scissorRasterizerState
                     VertexEffect = vertexEffect
                 }
             assets <- loadedAssets
@@ -98,7 +97,6 @@ module GameLoop =
             assets.BlankTexture.Dispose()
             assets.DefaultRasterizerState.Dispose()
             assets.TextRasterizerState.Dispose()
-            assets.ScissorRasterizerState.Dispose()
             assets.VertexEffect.Dispose()
         
         override __.Update gameTime =
@@ -127,7 +125,6 @@ module GameLoop =
                     Images = assets.Images
                     DefaultRasterizerState = assets.DefaultRasterizerState
                     TextRasterizerState = assets.TextRasterizerState
-                    ScissorRasterizerState = assets.ScissorRasterizerState
                     VertexEffect = assets.VertexEffect
                 }
 

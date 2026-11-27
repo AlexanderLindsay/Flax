@@ -1,4 +1,4 @@
-namespace Monogame.Linen
+﻿namespace Flax.Renderers.Monogame
 
 open Flax
 open Flax.Models
@@ -16,7 +16,6 @@ type MonogameRendererContext =
         Images: Map<string, Texture2D>
         DefaultRasterizerState: RasterizerState
         TextRasterizerState: RasterizerState
-        ScissorRasterizerState: RasterizerState
         VertexEffect: BasicEffect
     }
 
@@ -50,11 +49,10 @@ type RenderInfo =
 module Renderer =
 
     let setupRasterizers () =
-        let defaultRasterizerState = new RasterizerState (ScissorTestEnable = false, CullMode = CullMode.None)
-        let textRasterizerState = new RasterizerState (MultiSampleAntiAlias = false, ScissorTestEnable = true)
-        let scissorRasterizerState = new RasterizerState (ScissorTestEnable = true, CullMode = CullMode.None)
+        let defaultRasterizerState = new RasterizerState (ScissorTestEnable = true, CullMode = CullMode.None)
+        let textRasterizerState = new RasterizerState (MultiSampleAntiAlias = false, ScissorTestEnable = true, CullMode = CullMode.None)
 
-        defaultRasterizerState, textRasterizerState, scissorRasterizerState
+        defaultRasterizerState, textRasterizerState
     
     let setupVertexEffect graphicsDevice =
         let basicEffect = new BasicEffect(graphicsDevice)
@@ -193,7 +191,7 @@ module Renderer =
             indexBuffer.Dispose()
         | _ -> ()
     
-    let renderBatch (context: MonogameRendererContext) textures batch =
+    let renderBatch (context: MonogameRendererContext) textures clipRectStack batch =
         let spriteBatch = context.SpriteBatch
         let missingTexture = context.MissingTexture
 
@@ -201,19 +199,29 @@ module Renderer =
 
         match batch with
         | ClipStart rect ->
+            let prior = graphicsDevice.ScissorRectangle
             graphicsDevice.ScissorRectangle <- rect
-            graphicsDevice.RasterizerState <- context.ScissorRasterizerState
+            prior :: clipRectStack
         | ClipEnd ->
-            graphicsDevice.RasterizerState <- context.DefaultRasterizerState
+            match clipRectStack with
+            | prior :: rest ->
+                graphicsDevice.ScissorRectangle <- prior
+                rest
+            | _ ->
+                let defaultRect = new Rectangle (0, 0, graphicsDevice.Viewport.Width, graphicsDevice.Viewport.Height)
+                graphicsDevice.ScissorRectangle <- defaultRect
+                clipRectStack
         | VertexBatch vb ->
             renderVertexBatch context.VertexEffect graphicsDevice missingTexture textures vb
+            clipRectStack
         | TextBatch tb ->
             spriteBatch.Begin(
                 rasterizerState = context.TextRasterizerState
             )
             spriteBatch.DrawString(tb.Font, tb.Text,tb.Position, tb.Color)
             spriteBatch.End()
-
+            clipRectStack
+        
     let renderVertices (context: MonogameRendererContext) state =
         let state' = 
             state
@@ -221,7 +229,8 @@ module Renderer =
         
         state'
         |> getBatches
-        |> List.iter (renderBatch context state.Textures)
+        |> List.fold (renderBatch context state.Textures) []
+        |> ignore
 
         state'
 

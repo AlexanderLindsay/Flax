@@ -30,7 +30,6 @@ module Models =
             Fonts: Map<string, SpriteFont>
             DefaultRasterizerState: RasterizerState
             TextRasterizerState: RasterizerState
-            ScissorRasterizerState: RasterizerState
             VertexEffect: BasicEffect
         }
     

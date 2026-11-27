@@ -2,7 +2,6 @@
 
 open Models
 open GameLoop
-open Renderer
 open Elmish
 open Linen.Models
 open Linen.Funcs
@@ -11,6 +10,7 @@ open Flax.Attributes.Models
 open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.FontMeasurement
+open Flax.Renderers.Monogame
 open Microsoft.Xna.Framework.Input
 
 module Program =
@@ -113,7 +113,7 @@ module Program =
         let linen = 
             program
             |> Program.withTermination (function | Quit -> true | _ -> false) onExit
-            |> weave width height pointerState measureFont render 0
+            |> weave width height pointerState measureFont Renderer.render 0
 
         gameLoop.SetLinen (linen)
         gameLoop.Run()
