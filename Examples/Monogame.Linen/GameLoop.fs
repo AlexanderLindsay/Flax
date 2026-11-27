@@ -45,11 +45,10 @@ module GameLoop =
             graphics.IsFullScreen <- false
             graphics.PreferredBackBufferWidth <- config.Width
             graphics.PreferredBackBufferHeight <- config.Height
+            graphics.SynchronizeWithVerticalRetrace <- true
             graphics.ApplyChanges ()
 
             this.IsMouseVisible <- true
-
-            graphics.SynchronizeWithVerticalRetrace <- true
 
             base.Initialize()
 

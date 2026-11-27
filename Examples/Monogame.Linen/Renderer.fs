@@ -572,9 +572,6 @@ module Renderer =
         |> addVertices data.ImageId vertices indices
 
     let drawText context state box data =
-        let spriteBatch = context.SpriteBatch
-        let graphicsDevice = spriteBatch.GraphicsDevice
-
         let maybeFont = 
             context.Fonts
             |> Map.tryFind data.FontId
@@ -633,9 +630,9 @@ module Renderer =
                     }
             }
 
-        let result = 
-            cmds
-            |> List.fold (renderCommand context) state
-            |> renderVertices context
+        cmds
+        |> List.fold (renderCommand context) state
+        |> renderVertices context
+        |> ignore
         
         ()
