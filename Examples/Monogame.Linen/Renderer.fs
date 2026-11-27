@@ -20,16 +20,23 @@ type Batch
     = VertexBatch of VertexBatch
     | ClipStart of Rectangle
     | ClipEnd
+    | TextBatch of TextBatch
 and VertexBatch =
     {
         TextureKey: string
         Vertices: VertexPositionColorTexture list
         Indices: int list
     }
+and TextBatch =
+    {
+        Font: SpriteFont
+        Text: string
+        Position: System.Numerics.Vector2
+        Color: Color
+    }
 
 type RenderInfo =
     {
-        GeneratedTextures: string list
         Textures: Map<string, Texture2D>
         Transformation: Matrix
         Batches: Batch list
@@ -89,7 +96,18 @@ module Renderer =
     let endClip state =
         { state with Batches = state.Batches @ [ClipEnd]}
     
-    let addTexture generated textureKey texture state =
+    let textBatch font text position color state =
+        let batch = 
+            {
+                Font = font
+                Text = text
+                Position = position
+                Color = color
+            }
+            |> TextBatch
+        { state with Batches = state.Batches @ [batch]}
+    
+    let addTexture textureKey texture state =
         let alreadyAdded = 
             state.Textures
             |> Map.containsKey textureKey
@@ -99,15 +117,9 @@ module Renderer =
             let textures =
                 state.Textures
                 |> Map.add textureKey texture
-            let generatedList =
-                match generated with
-                | false -> state.GeneratedTextures
-                | true -> textureKey :: state.GeneratedTextures
             { state with 
                 Textures = textures 
-                GeneratedTextures = generatedList
             }
-
     let addVertices textureKey (vertices: VertexPositionColorTexture list) (relativeIndices: int list) state =
         match state.CurrentBatch.TextureKey = textureKey with
         | true ->
@@ -169,26 +181,31 @@ module Renderer =
             graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, count)
         | _ -> ()
     
-    let renderBatch (graphicsDevice: GraphicsDevice) missingTexture textures batch =
+    let renderBatch (spriteBatch: SpriteBatch) missingTexture textures batch =
+        let graphicsDevice = spriteBatch.GraphicsDevice
         match batch with
         | ClipStart rect ->
             graphicsDevice.ScissorRectangle <- rect
             graphicsDevice.RasterizerState <- new RasterizerState (ScissorTestEnable = true)
         | ClipEnd ->
-            graphicsDevice.RasterizerState <- new RasterizerState (ScissorTestEnable = true)
+            graphicsDevice.RasterizerState <- new RasterizerState (ScissorTestEnable = false)
         | VertexBatch vb ->
             renderVertexBatch graphicsDevice missingTexture textures vb
+        | TextBatch tb ->
+            spriteBatch.Begin(
+                rasterizerState = new RasterizerState ( MultiSampleAntiAlias = false )
+            )
+            spriteBatch.DrawString(tb.Font, tb.Text,tb.Position, tb.Color)
+            spriteBatch.End()
 
     let renderVertices (context: MonogameRendererContext) state =
-        let graphicsDevice = context.SpriteBatch.GraphicsDevice
-
         let state' = 
             state
             |> newBatch
         
         state'
         |> getBatches
-        |> List.iter (renderBatch graphicsDevice context.MissingTexture state.Textures)
+        |> List.iter (renderBatch context.SpriteBatch context.MissingTexture state.Textures)
 
         state'
 
@@ -551,7 +568,7 @@ module Renderer =
         let vertices, indices = buildRectVerticesIndices box color
         
         state
-        |> addTexture false data.ImageId image
+        |> addTexture data.ImageId image
         |> addVertices data.ImageId vertices indices
 
     let drawText context state box data =
@@ -564,26 +581,10 @@ module Renderer =
         
         match maybeFont with
         | Some font ->
-            let textureKey = sprintf "gen_txt_%f_%f_%s" box.X box.Y data.Text
-            let size = font.MeasureString (data.Text)
-            let renderTarget = new RenderTarget2D(graphicsDevice, int size.X, int size.Y)
-            graphicsDevice.SetRenderTarget(renderTarget)
-            graphicsDevice.Clear Color.Transparent
-            spriteBatch.Begin(
-                rasterizerState = new RasterizerState ( MultiSampleAntiAlias = false )
-            )
-            spriteBatch.DrawString(font, data.Text, new Vector2(0f, 0f), Color.White)
-            spriteBatch.End()
-            spriteBatch.GraphicsDevice.SetRenderTarget(null)
-
-            //use measured text width and height to avoid any scaling strangeness
-            let fontBox = buildBox box.X box.Y size.X size.Y
-
-            let vertices, indices = buildRectVerticesIndices fontBox data.TextColor
-
+            let position = vec box.X box.Y
             state
-            |> addTexture true textureKey renderTarget
-            |> addVertices textureKey vertices indices
+            |> newBatch
+            |> textBatch font data.Text position (mgColor data.TextColor)
 
         | None -> state
 
@@ -623,7 +624,6 @@ module Renderer =
                 Textures = 
                     Map.empty
                     |> Map.add "blank" context.BlankTexture
-                GeneratedTextures = []
                 Batches = []
                 CurrentBatch = 
                     {
@@ -638,11 +638,4 @@ module Renderer =
             |> List.fold (renderCommand context) state
             |> renderVertices context
         
-        result.GeneratedTextures
-        |> List.choose (fun key ->
-            result.Textures
-            |> Map.tryFind key
-        )
-        |> List.iter (fun texture -> texture.Dispose())
-
         ()
