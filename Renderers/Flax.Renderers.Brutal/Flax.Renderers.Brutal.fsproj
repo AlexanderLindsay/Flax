@@ -5,6 +5,38 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Nuget Package Information -->
+    <PackageId>Flax.Renderers.Brutal</PackageId>
+    <Title>Flax Brutal Renderer</Title>
+    <Authors>Alexander Lindsay</Authors>
+    <Description>A flax renderer for BRUTAL</Description>
+    <PackageLicenseExpression>Apache2.0</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageProjectUrl>https://github.com/AlexanderLindsay/Flax/Renderers/Flax.Renderers.Brutal</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AlexanderLindsay/Flax/Renderers/Flax.Renderers.Brutal</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReleaseNotes>ReleaseNotes.md</PackageReleaseNotes>
+    <PackageTags>fsharp;layout;brutal;flax;linen;renderer</PackageTags>
+
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="LICENSE" Pack="true" PackagePath="..\..\" />
+    <None Include="NOTICE" Pack="true" PackagePath="..\..\" />
+    <None Include="icon.png" Pack="true" PackagePath="..\..\" />
+    <None Include="ReleaseNotes.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="Models.fs" />
     <Compile Include="Text.fs" />
