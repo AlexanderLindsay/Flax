@@ -2,7 +2,6 @@ name: Brutal Renderer
 
 on:
   push:
-    branches: [main]
     tags: ['brutal-v*']
 
 permissions:
@@ -13,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
 
     steps:
       - uses: actions/checkout@v4

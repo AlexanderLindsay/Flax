@@ -2,7 +2,6 @@ name: Flax
 
 on:
   push:
-    branches: [main]
     tags: ['flax-v*']
 
 permissions:
@@ -13,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
 
     steps:
       - uses: actions/checkout@v4
