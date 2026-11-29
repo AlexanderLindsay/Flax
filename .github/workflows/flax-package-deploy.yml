@@ -1,4 +1,4 @@
-name: CI/CD
+name: Flax
 
 on:
   push:
