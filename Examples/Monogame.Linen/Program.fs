@@ -98,9 +98,9 @@ module Program =
                 Width = width
                 Height = height
             }
-        let initalInputs = buildInputs None
-        let gameLoop = new GameLoop<int> (config, initalInputs)
-        let pointerState = buildMousePosition initalInputs.MouseState
+        let initialInputs = buildInputs None
+        let gameLoop = new GameLoop<int> (config, initialInputs)
+        let pointerState = buildMousePosition initialInputs.MouseState
 
         let onExit _ =
             gameLoop.Exit ()

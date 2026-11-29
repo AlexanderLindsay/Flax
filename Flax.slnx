@@ -2,6 +2,7 @@
   <Folder Name="/Renderers/">
     <Project Path="Renderers/Flax.Renderers.Brutal/Flax.Renderers.Brutal.fsproj" />
     <Project Path="Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj" />
+    <Project Path="Renderers/Flax.Renderers.Monogame/Flax.Renderers.Monogame.fsproj" />
   </Folder>
   <Folder Name="/Examples/">
     <Project Path="Examples/Raylib.Linen/Raylib.Linen.fsproj" />
