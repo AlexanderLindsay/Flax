@@ -209,3 +209,7 @@ Setting up Linen involves creating the Elmish program (with the three functions:
     //pass linen to the game loop
     loop linen
 ```
+
+# Credits / Projects to Check Out
+
+This wouldn't exist without [Xelmish](https://github.com/ChrisPritchard/Xelmish), which sets the foundation for what this project does. I have been using it for a while and wanted a layout engine like clay because of my work with Xelmish.
