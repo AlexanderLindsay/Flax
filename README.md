@@ -198,11 +198,14 @@ Setting up Linen involves creating the Elmish program (with the three functions:
         // measure the size of the text using that font
         // return the fontDim
     let data = ... // this data gets passed to custom draws
+
+    //setup the Elmish program and pass it to the Linen weave function
     let program = Program.mkProgram init update view
     let linen = 
         program
         |> Program.withTermination (function | Quit -> true | _ -> false) onExit //assumes that one of the message types is Quit
         |> weave width height pointerState measureFont renderer data //builds Linen
 
+    //pass linen to the game loop
     loop linen
 ```

@@ -11,7 +11,6 @@
     <Title>Flax Raylib Renderer</Title>
     <Authors>Alexander Lindsay</Authors>
     <Description>A flax renderer for Raylib</Description>
-    <PackageLicenseExpression>Apache2.0</PackageLicenseExpression>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageProjectUrl>https://github.com/AlexanderLindsay/Flax/Renderers/Flax.Renderers.Raylib</PackageProjectUrl>
     <RepositoryUrl>https://github.com/AlexanderLindsay/Flax/Renderers/Flax.Renderers.Raylib</RepositoryUrl>
@@ -30,11 +29,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
-    <None Include="README.md" Pack="true" PackagePath="\" />
-    <None Include="LICENSE" Pack="true" PackagePath="..\..\" />
-    <None Include="NOTICE" Pack="true" PackagePath="..\..\" />
-    <None Include="icon.png" Pack="true" PackagePath="..\..\" />
-    <None Include="ReleaseNotes.md" Pack="true" PackagePath="\" />
+    <None Include=".\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="\" />
+    <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
+    <None Include=".\ReleaseNotes.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

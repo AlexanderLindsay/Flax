@@ -11,7 +11,6 @@
     <Title>Flax</Title>
     <Authors>Alexander Lindsay</Authors>
     <Description>A UI layout library for FSharp, based on the Clay library for C. Allows for the creation of a Element tree that is then turned into a list of render commands.</Description>
-    <PackageLicenseExpression>Apache2.0</PackageLicenseExpression>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageProjectUrl>https://github.com/AlexanderLindsay/Flax</PackageProjectUrl>
     <RepositoryUrl>https://github.com/AlexanderLindsay/Flax</RepositoryUrl>
@@ -30,11 +29,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
-    <None Include="README.md" Pack="true" PackagePath="..\" />
-    <None Include="LICENSE" Pack="true" PackagePath="..\" />
-    <None Include="NOTICE" Pack="true" PackagePath="..\" />
-    <None Include="icon.png" Pack="true" PackagePath="..\" />
-    <None Include="ReleaseNotes.md" Pack="true" PackagePath="\" />
+    <None Include=".\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\NOTICE" Pack="true" PackagePath="\" />
+    <None Include="..\icon.png" Pack="true" PackagePath="\" />
+    <None Include=".\ReleaseNotes.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>
