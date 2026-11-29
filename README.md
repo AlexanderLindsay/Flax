@@ -154,12 +154,12 @@ There are several examples and a shared example base in the Examples folder. An 
 
 # Linen
 
-Linen combines flax with Elmish to encaplsulate Flax with a Model View Update loop. Flax was built with that sort of loop in mind.
+Linen combines flax with Elmish to encapsulate Flax with a Model View Update loop. Flax was built with that sort of loop in mind.
 
-Setting up Linen involves creating the Elmish program (with the three functions: init, update, view ), calling the Linen weave function with that program, and then calling the Linen update and draw functions in the application loop. The view function should return a LinenView object which will hold the flax info and a list of other LinenItems (listeners or custom draw items)
+Setting up Linen involves creating the Elmish program (with the three functions: init, update, view), calling the Linen weave function with that program, and then calling the Linen update and draw functions in the application loop. The view function should return a LinenView object which will hold the flax info and a list of other LinenItems (listeners or custom draw items)
 
 ```fsharp
-    //pseusdo code for how to setup and use Linen (see Monogame.Linen or Raylib.Linen for working examples)
+    //pseudo code for how to setup and use Linen (see Monogame.Linen or Raylib.Linen for working examples)
     let width = 1000 // width of the window (or the flax subsection of the window)
     let height = 800 //height of the window (or the flax subsection of the window)
     let init () =
