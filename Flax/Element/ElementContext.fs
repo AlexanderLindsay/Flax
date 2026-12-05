@@ -700,30 +700,30 @@ let handleMouseState (pointerState: PointerState) (previousPointerState: Pointer
         |> Option.bind (fun element ->
             match element.ElementType with
             | Container containerConfig ->
-                (isHovered, wasHovered, element, containerConfig)
+                (isHovered, wasHovered, rc.BoundingBox, element, containerConfig)
                 |> Some
             | _ -> None
         )
     )
-    |> List.sortByDescending (fun (_, _, element, containerConfig) ->
+    |> List.sortByDescending (fun (_, _, boundingBox, element, containerConfig) ->
         containerConfig.Floating
         |> Option.map (fun f -> f.ZIndex)
         |> Option.defaultValue 0s
     )
-    |> List.fold (fun handle (isHovered, wasHovered, element, containerConfig) ->
+    |> List.fold (fun handle (isHovered, wasHovered, boundingBox, element, containerConfig) ->
 
         match handle with
         | false -> handle
         | true ->
             if wasHovered && not isHovered then
                 containerConfig.OnExit
-                |> Option.iter (fun a -> a pointerState)
+                |> Option.iter (fun a -> a boundingBox pointerState)
 
             match isHovered with
             | false -> handle
             | true ->
                 containerConfig.OnHover
-                |> Option.iter (fun a -> a pointerState)
+                |> Option.iter (fun a -> a boundingBox pointerState)
 
                 containerConfig.Floating
                 |> Option.map (fun floatingConfig ->

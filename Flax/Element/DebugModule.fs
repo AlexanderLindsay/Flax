@@ -77,7 +77,7 @@ let renderDebugExpandCollapseButton post elementId hasChildren debugElementState
         ]
         |> Attributes.Funcs.buildTextConfig
 
-    let toggleExpand = (fun (pointerState: PointerState) -> 
+    let toggleExpand = (fun _ (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then post (DebugUpdate <| ToggleExpandElement elementId) else ()
     )
 
@@ -213,7 +213,7 @@ let elementToDebugRow (inbox: MailboxProcessor<ElementContextMessage>) state deb
         ]
         |> Attributes.Funcs.buildTextConfig
 
-    let setSelected = (fun (pointerState: PointerState) -> 
+    let setSelected = (fun _ (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectElement element.ElementId) else ()
     )
     
@@ -417,7 +417,7 @@ let addRenderCommandDetails renderCommands elementContextState =
 let addMessages (inbox: MailboxProcessor<ElementContextMessage>) messages state = 
     let debugColors = state.Options.DebugColors
 
-    let selectMessage id = (fun (pointerState: PointerState) -> 
+    let selectMessage id = (fun _ (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate <| SelectMessage id) else ()
     )
 
@@ -587,7 +587,7 @@ let addDebugDetailSection inbox renderCommandsMap tree state =
 let addShowMessagesRow (inbox: MailboxProcessor<ElementContextMessage>) messagesCount state =
     let debugColors = state.Options.DebugColors
 
-    let showMessages = (fun (pointerState: PointerState) -> 
+    let showMessages = (fun _ (pointerState: PointerState) -> 
         if pointerState.LeftButtonState.IsPressedThisFrame then inbox.Post (DebugUpdate ShowMessages) else ()
     )
 

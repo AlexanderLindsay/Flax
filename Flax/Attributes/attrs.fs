@@ -88,8 +88,8 @@ module attrs =
     
     /// Set up borders for the element.
     /// examples:
-    /// attrs.border { All (1us, Colors.Black) }
-    /// attrs.border { Left (1us, Colors.Black); Bottom (5us, Colors.Black) }
+    /// attrs.border { All 1us; Color Colors.Black) }
+    /// attrs.border { Left 1us; Bottom 5us; Color Colors.Black }
     let border = BorderBuilder ()
 
     /// Round the corners of the element.

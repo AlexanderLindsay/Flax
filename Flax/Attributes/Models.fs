@@ -62,8 +62,8 @@ type Attributes
     | ClipVertical
     | ClipHorizontal
     | Borders of BorderData
-    | OnHover of (PointerState -> unit)
-    | OnExit of (PointerState -> unit)
+    | OnHover of (BoundingBox -> PointerState -> unit)
+    | OnExit of (BoundingBox -> PointerState -> unit)
     | Direction of LayoutDirection
     | Padding of Padding
     | Gap of uint16

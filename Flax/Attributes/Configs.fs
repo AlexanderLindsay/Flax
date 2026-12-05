@@ -60,8 +60,8 @@ type ContainerElementConfig =
         ClipHorizontal: bool;
         ClipVertical: bool;
         Custom: (BoundingBox -> unit) option;
-        OnHover: (PointerState -> unit) option;
-        OnExit: (PointerState -> unit) option;
+        OnHover: (BoundingBox -> PointerState -> unit) option;
+        OnExit: (BoundingBox -> PointerState -> unit) option;
         HoverAttributes: Attributes list;
     } 
 

@@ -31,14 +31,14 @@ let init () =
         Hover = [];
     }
 
-let onClick dispatch pointerState =
+let onClick dispatch boundingBox pointerState =
     match pointerState.LeftButtonState with
     | PressedThisFrame ->
         dispatch ()
     | _ ->
         ()
 
-let onHover dispatch pointerState =
+let onHover dispatch boundingBox pointerState =
     dispatch ()
 
 let buildFlax model (dispatch: Message -> unit -> unit ) =
