@@ -25,7 +25,7 @@
             },
             "label": "Build-Linen",
             "detail": "Build the Linen.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Linen/Linen.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Linen/Linen.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -38,7 +38,7 @@
             },
             "label": "Build-Raylib",
             "detail": "Build the Flax.Renderers.Raylib.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Renderers/Flax.Renderers.Raylib/Flax.Renderers.Raylib.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -51,7 +51,7 @@
             },
             "label": "Build-Raylib-Example",
             "detail": "Build the example Raylib.Renderer.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Renderer/Raylib.Renderer.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Renderer/Raylib.Renderer.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -64,7 +64,7 @@
             },
             "label": "Build-Brutal-Example",
             "detail": "Build the example Brutal.Renderer.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Examples/Brutal.Renderer/Brutal.Renderer.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Examples/Brutal.Renderer/Brutal.Renderer.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -77,7 +77,7 @@
             },
             "label": "Build-Raylib-Linen-Example",
             "detail": "Build the example Raylib.Linen.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Linen/Raylib.Linen.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Examples/Raylib.Linen/Raylib.Linen.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -90,7 +90,7 @@
             },
             "label": "Build-Monogame-Linen-Example",
             "detail": "Build the example Monogame.Linen.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Examples/Monogame.Linen/Monogame.Linen.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Examples/Monogame.Linen/Monogame.Linen.fsproj /p:UseNuget=false"
         },
         {
             "type": "shell",
@@ -103,7 +103,7 @@
             },
             "label": "Build-Flax-Test",
             "detail": "Build the Flax.Test.fsproj project using dotnet build",
-            "command": "dotnet build ${workspaceFolder}/Flax.Test/Flax.Test.fsproj"
+            "command": "dotnet build ${workspaceFolder}/Flax.Test/Flax.Test.fsproj /p:UseNuget=false"
         },
     ]
 }
