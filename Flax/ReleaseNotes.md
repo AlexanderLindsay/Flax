@@ -1,5 +1,9 @@
 # Flax Release Notes
 
+## 2026-12-09 Add support for yield! into flax elements
+
+Can now use `yield!` to place elements into a parent element.
+
 ## 2026-12-05 Adjust OnHover and OnExit
 
 ### Breaking Changes

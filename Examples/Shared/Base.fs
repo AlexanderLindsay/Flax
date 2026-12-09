@@ -41,6 +41,35 @@ let onClick dispatch boundingBox pointerState =
 let onHover dispatch boundingBox pointerState =
     dispatch ()
 
+let viewModal dispatch =
+    [
+        flax "modal overlay" [
+                attrs.size {
+                    Width (percent 1f)
+                    Height (percent 1f)
+                }
+                attrs.backgroundColor <| Colors.Custom 20 20 20 100
+                attrs.attachTo Root
+                attrs.captureMode Capture
+                attrs.onHover <| onClick (dispatch CloseModal)
+            ] {}
+        flax "modal body" [
+            attrs.backgroundColor Colors.Pink
+            attrs.size { 
+                Width (fixedSize 250f)
+                Height (fixedSize 250f)
+            }
+            attrs.offset <| vec 75f 25f
+            attrs.attachTo Root
+            attrs.captureMode Capture
+            attrs.ZIndex 2s
+        ] {
+            flaxText [
+                txt.fontColor Colors.White
+            ] "Modal Text Test"
+        }
+    ]
+
 let buildFlax model (dispatch: Message -> unit -> unit ) =
     let sq =
         match model.SquareColor with
@@ -199,31 +228,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         match model.ModalState with
         | Closed -> empty
         | Open ->
-            flax "modal overlay" [
-                attrs.size {
-                    Width (percent 1f)
-                    Height (percent 1f)
-                }
-                attrs.backgroundColor <| Colors.Custom 20 20 20 100
-                attrs.attachTo Root
-                attrs.captureMode Capture
-                attrs.onHover <| onClick (dispatch CloseModal)
-            ]
-            flax "modal body" [
-                attrs.backgroundColor Colors.Pink
-                attrs.size { 
-                    Width (fixedSize 250f)
-                    Height (fixedSize 250f)
-                }
-                attrs.offset <| vec 75f 25f
-                attrs.attachTo Root
-                attrs.captureMode Capture
-                attrs.ZIndex 2s
-            ] {
-                flaxText [
-                    txt.fontColor Colors.White
-                ] "Modal Text Test"
-            }
+            yield! viewModal dispatch
     }
 
 let handleMessage state message =

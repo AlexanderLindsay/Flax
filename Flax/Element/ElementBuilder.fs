@@ -23,6 +23,21 @@ type ElementBuilder (elementConfig: ContainerElementConfig) =
             ec.CloseElement ()
         )
     
+    member inline this.YieldFrom(ns: Node list) =
+        Node (fun ec ->
+            ns
+            |> List.iter (fun x -> x.Invoke ec)
+        )
+
+    member inline this.YieldFrom(bl: ElementBuilder list) =
+        Node (fun ec ->
+            bl
+            |> List.iter (fun b ->
+                ec.OpenElement b.Config
+                ec.CloseElement ()
+            )
+        )
+    
     member inline this.Run([<InlineIfLambda>] children: Node) : Node =
         Node (fun ec ->
             ec.OpenElement this.Config
