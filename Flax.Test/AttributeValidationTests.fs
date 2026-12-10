@@ -726,6 +726,7 @@ let flaxAttributeValidationTests =
                         Floating = floating;
                         OnHover = None;
                         OnExit = None;
+                        OnClick = None;
                         HoverAttributes = [];
                     }
                 

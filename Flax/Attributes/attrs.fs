@@ -66,13 +66,17 @@ module attrs =
     let backgroundColor color =
         BackgroundColor color
     
-    /// Add a mouse hover handler to the element. Can also be used for clicks.
+    /// Add a mouse hover handler to the element.
     let onHover hoverHandler =
         OnHover hoverHandler
 
     /// Add a handler for when the mouse leaves the element.
     let onExit exitHandler =
         OnExit exitHandler
+    
+    /// Add a handler for when a mouse button is clicked (held/clicked/released)
+    let onClick button clickType clickHandler =
+        OnClick (button, clickType, clickHandler)
     
     /// Add a method that is called when rendering the element to allow for any custom rendering.
     let custom handler =

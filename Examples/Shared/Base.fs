@@ -13,12 +13,14 @@ type ModalState
 type Model =
     {
         SquareColor: string
+        ColumnTwoColor: string
         ModalState: ModalState
         Hover: string list
     }
 
 type Message
     = ChangeSquareColor
+    | ChangeColumnTwoColor
     | Hover of string
     | ExitHover of string
     | OpenModal
@@ -27,19 +29,21 @@ type Message
 let init () = 
     { 
         SquareColor = "white";
+        ColumnTwoColor = "red";
         ModalState = Closed;
         Hover = [];
     }
 
-let onClick dispatch boundingBox pointerState =
-    match pointerState.LeftButtonState with
-    | PressedThisFrame ->
-        dispatch ()
-    | _ ->
-        ()
-
 let onHover dispatch boundingBox pointerState =
     dispatch ()
+
+let handleClick dispatch _ _ =
+    dispatch ()
+    Passthrough
+
+let captureClick dispatch _ _ =
+    dispatch ()
+    Capture
 
 let viewModal dispatch =
     [
@@ -51,7 +55,7 @@ let viewModal dispatch =
                 attrs.backgroundColor <| Colors.Custom 20 20 20 100
                 attrs.attachTo Root
                 attrs.captureMode Capture
-                attrs.onHover <| onClick (dispatch CloseModal)
+                attrs.onClick LeftButton Clicked <| handleClick (dispatch CloseModal)
             ] {}
         flax "modal body" [
             attrs.backgroundColor Colors.Pink
@@ -75,6 +79,12 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
         match model.SquareColor with
         | "white" -> Colors.White
         | "blue" -> Colors.Blue
+        | _ -> Colors.White
+    
+    let columnTwoColor =
+        match model.ColumnTwoColor with
+        | "red" -> Colors.Red
+        | "pink" -> Colors.Pink
         | _ -> Colors.White
     
     flax "background" [
@@ -111,12 +121,13 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 }
             ]
         }
-        flax "redColumn" [ 
-            attrs.backgroundColor Colors.Red; 
+        flax "columnTwo" [ 
+            attrs.backgroundColor columnTwoColor
             attrs.direction TopToBottom
             attrs.pad { All 10us }
             attrs.gap 10us
             attrs.alignX CenterX
+            attrs.onClick LeftButton Clicked <| handleClick (dispatch ChangeColumnTwoColor)
             (if List.contains "red" model.Hover then 
                 attrs.size { 
                     Width (fixedSize 250f) 
@@ -173,7 +184,7 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     Width (fixedSize 50f)
                     Height (fixedSize 50f)
                 }
-                attrs.onHover <| onClick (dispatch ChangeSquareColor)
+                attrs.onClick LeftButton Clicked <| captureClick (dispatch ChangeSquareColor)
                 attrs.border {
                     Color Colors.Black
                     All 3us
@@ -197,9 +208,9 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                 }
                 match model.ModalState with
                 | Closed ->
-                    attrs.onHover <| onClick (dispatch OpenModal)
+                    attrs.onClick LeftButton Clicked <| captureClick (dispatch OpenModal)
                 | Open ->
-                    attrs.onHover <| onClick (dispatch CloseModal)
+                    attrs.onClick LeftButton Clicked <| captureClick (dispatch CloseModal)
             ]
             flaxText [
                 txt.fontColor Colors.White
@@ -245,6 +256,13 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
 
 let handleMessage state message =
     match message with
+    |  ChangeColumnTwoColor ->
+        let columnColor = 
+            match state.ColumnTwoColor with
+            | "red" -> "pink"
+            | "pink" -> "red"
+            | _ -> "red"
+        { state with ColumnTwoColor = columnColor }
     | ChangeSquareColor ->
         match state.SquareColor with
         | "white" -> { state with SquareColor = "blue" }

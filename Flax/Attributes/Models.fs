@@ -54,6 +54,22 @@ and PointerButtonState
     | ReleasedThisFrame
     | Released
 
+type PointerButton
+    = LeftButton
+    | RightButton
+
+type PointerClickType
+    = Held
+    | Clicked
+    | JustReleased
+
+type CaptureMode
+    = Passthrough
+    | Capture
+
+type PointerEventHandlerUncaptured = (BoundingBox -> PointerState -> unit)
+type PointerEventHandler = (BoundingBox -> PointerState -> CaptureMode)
+
 type Attributes 
     = Id of string
     | BackgroundColor of Color
@@ -62,8 +78,9 @@ type Attributes
     | ClipVertical
     | ClipHorizontal
     | Borders of BorderData
-    | OnHover of (BoundingBox -> PointerState -> unit)
-    | OnExit of (BoundingBox -> PointerState -> unit)
+    | OnHover of PointerEventHandlerUncaptured
+    | OnExit of PointerEventHandlerUncaptured
+    | OnClick of PointerButton * PointerClickType * PointerEventHandler
     | Direction of LayoutDirection
     | Padding of Padding
     | Gap of uint16
@@ -76,7 +93,7 @@ type Attributes
     | ZIndex of int16
     | AttachPointTarget of AttachPoint
     | AttachPointElement of AttachPoint
-    | CaptureMode of PointerCaptureMode
+    | CaptureMode of CaptureMode
     | AttachTo of AttachTo
     | AspectRatio of float32
     | HoverAttributes of Attributes list
@@ -102,9 +119,6 @@ and AttachPoint
     | RightTop
     | RightCenter
     | RightBottom
-and PointerCaptureMode
-    = Capture
-    | Passthrough
 and AttachTo
     = Parent
     | ElementWithId
@@ -130,6 +144,11 @@ type ImageAttributes
     | ImageTint of Color
     | CornerRadius of CornerRadius
     | ImageSize of float32 * float32
+
+let getButtonState pointerState button =
+    match button with
+    | LeftButton -> pointerState.LeftButtonState
+    | RightButton -> pointerState.RightButtonState
 
 let fito min max =
     Fit (defaultToZero min, defaultToMax max)

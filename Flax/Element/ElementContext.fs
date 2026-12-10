@@ -685,54 +685,97 @@ let handleMouseState (pointerState: PointerState) (previousPointerState: Pointer
         | ScissorEnd -> false
         | CustomDisplay _ -> false
     )
-    |> List.choose (fun rc ->
+    |> List.mapi (fun index rc ->
+        (index, rc)
+    )
+    |> List.choose (fun (index, rc) ->
         let isHovered = checkInBox rc.BoundingBox pointerState.Position
         let wasHovered = checkInBox rc.BoundingBox previousPointerState.Position
 
-        let result = isHovered, wasHovered, rc
+        let result = index, isHovered, wasHovered, rc
         match isHovered, wasHovered with
         | true, _ -> Some result
         | false, true -> Some result
         | _ -> None
     )
-    |> List.choose (fun (isHovered, wasHovered, rc) ->
+    |> List.choose (fun (index, isHovered, wasHovered, rc) ->
         getElement tree rc.Id
         |> Option.bind (fun element ->
             match element.ElementType with
             | Container containerConfig ->
-                (isHovered, wasHovered, rc.BoundingBox, element, containerConfig)
+                (index, isHovered, wasHovered, rc.BoundingBox, element, containerConfig)
                 |> Some
             | _ -> None
         )
     )
-    |> List.sortByDescending (fun (_, _, boundingBox, element, containerConfig) ->
-        containerConfig.Floating
-        |> Option.map (fun f -> f.ZIndex)
-        |> Option.defaultValue 0s
+    |> List.sortByDescending (fun (index, _, _, boundingBox, element, containerConfig) ->
+        let zIndex = 
+            containerConfig.Floating
+            |> Option.map (fun f -> f.ZIndex)
+            |> Option.defaultValue 0s
+        (zIndex, index)
     )
-    |> List.fold (fun handle (isHovered, wasHovered, boundingBox, element, containerConfig) ->
+    |> List.fold (fun (handle, clickCaptureMap) (_, isHovered, wasHovered, boundingBox, element, containerConfig) ->
 
         match handle with
-        | false -> handle
+        | false -> (handle, clickCaptureMap)
         | true ->
             if wasHovered && not isHovered then
                 containerConfig.OnExit
                 |> Option.iter (fun a -> a boundingBox pointerState)
 
             match isHovered with
-            | false -> handle
+            | false -> (handle, clickCaptureMap)
             | true ->
                 containerConfig.OnHover
                 |> Option.iter (fun a -> a boundingBox pointerState)
 
-                containerConfig.Floating
-                |> Option.map (fun floatingConfig ->
-                    match floatingConfig.CaptureMode with
-                    | Passthrough -> true
-                    | Capture -> false
-                )
-                |> Option.defaultValue true
-    ) true
+                let clickCaptureMap' =
+                    containerConfig.OnClick
+                    |> Option.map (fun (button, clickType, action) ->
+                        let alreadyHandled = 
+                            clickCaptureMap
+                            |> Map.containsKey (button, clickType)
+                        match alreadyHandled with
+                        | true -> clickCaptureMap
+                        | false ->
+                            let buttonState = getButtonState pointerState button
+                            match clickType,buttonState with
+                            | Held,Pressed ->
+                                action boundingBox pointerState
+                                |> function
+                                | Passthrough -> clickCaptureMap
+                                | Capture ->
+                                    clickCaptureMap
+                                    |> Map.add (button, clickType) true
+                            | Clicked,PressedThisFrame ->
+                                action boundingBox pointerState
+                                |> function
+                                | Passthrough -> clickCaptureMap
+                                | Capture ->
+                                    clickCaptureMap
+                                    |> Map.add (button, clickType) true
+                            | JustReleased,ReleasedThisFrame ->
+                                action boundingBox pointerState
+                                |> function
+                                | Passthrough -> clickCaptureMap
+                                | Capture ->
+                                    clickCaptureMap
+                                    |> Map.add (button, clickType) true
+                            | _ -> clickCaptureMap
+                    )
+                    |> Option.defaultValue clickCaptureMap
+
+                let handle' =
+                    containerConfig.Floating
+                    |> Option.map (fun floatingConfig ->
+                        match floatingConfig.CaptureMode with
+                        | Passthrough -> true
+                        | Capture -> false
+                    )
+                    |> Option.defaultValue true
+                handle', clickCaptureMap'
+    ) (true, Map.empty)
     |> ignore 
 
 let updateMouseScrollStates mouseScroll state =

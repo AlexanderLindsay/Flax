@@ -46,7 +46,7 @@ type FloatingConfig =
         AttachPointTarget: AttachPoint
         AttachPointElement: AttachPoint
         AttachTo: AttachTo
-        CaptureMode: PointerCaptureMode
+        CaptureMode: CaptureMode
     }
 
 type ContainerElementConfig =
@@ -60,8 +60,9 @@ type ContainerElementConfig =
         ClipHorizontal: bool;
         ClipVertical: bool;
         Custom: (BoundingBox -> unit) option;
-        OnHover: (BoundingBox -> PointerState -> unit) option;
-        OnExit: (BoundingBox -> PointerState -> unit) option;
+        OnHover: PointerEventHandlerUncaptured option;
+        OnExit: PointerEventHandlerUncaptured option;
+        OnClick: (PointerButton * PointerClickType * PointerEventHandler) option
         HoverAttributes: Attributes list;
     } 
 
@@ -147,6 +148,7 @@ let emptyContainerConfig =
         Floating = None;
         OnHover = None;
         OnExit = None;
+        OnClick = None;
         HoverAttributes = [];
     }
 
