@@ -1,5 +1,11 @@
 # Flax Release Notes
 
+## 2026-12-10 Text Measurement
+
+### Breaking Changes
+
+Changed how spaces are handled by the Text Measurement, instead of spliting the string on spaces it groups the string into a list of words and spaces and so the spaces get counted towards the width correctly. Previously, spaces got discarded and not handled correctly.
+
 ## 2026-12-09 Add support for yield! into flax elements
 
 Can now use `yield!` to place elements into a parent element.
