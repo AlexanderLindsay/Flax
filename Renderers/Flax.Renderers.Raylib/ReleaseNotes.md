@@ -1,9 +1,15 @@
 # Flax Raylib Renderer Release Notes
 
-## 2026-11-29 Initial Release
+## 2026-12-10 Update Flax to 2026-12-10
 
-Initial release of Flax Raylib Renderer
+Flax version updated to 2026-12-10.
+Update nuget package to embed release notes.
+Reorder release notes to be newest to oldest.
 
 ## 2026-12-07 Fix Depedencies
 
 Add flag to project to allow for the local version of flax to be used when developing and a reference to the nuget package once its deployed, so that nuget correctly identifies the dependency.
+
+## 2026-11-29 Initial Release
+
+Initial release of Flax Raylib Renderer

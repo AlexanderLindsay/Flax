@@ -17,7 +17,6 @@
     <RepositoryUrl>https://github.com/AlexanderLindsay/Flax/Renderers/Flax.Renderers.Raylib</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes>ReleaseNotes.md</PackageReleaseNotes>
     <PackageTags>fsharp;layout;raylib;flax;linen;renderer</PackageTags>
 
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -27,6 +26,12 @@
 
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+
+  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <PackageReleaseNotes>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/ReleaseNotes.md"))</PackageReleaseNotes>
+    </PropertyGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
@@ -47,7 +52,7 @@
 
   <ItemGroup>
     <ProjectReference Condition=" '$(UseNuget)' == 'false' " Include="..\..\Flax\Flax.fsproj" />
-    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.05" />
+    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.10" />
   </ItemGroup>
 
 </Project>
