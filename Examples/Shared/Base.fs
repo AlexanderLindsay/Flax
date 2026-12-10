@@ -223,6 +223,18 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             flaxText [
                 txt.fontColor Colors.White
             ] <| sprintf "Modal State: %O" model.ModalState
+            flaxText [
+                txt.fontColor Colors.White
+            ] "check space issues:"
+            flaxText [
+                txt.fontColor Colors.White
+            ] "   starts with three spaces"
+            flaxText [
+                txt.fontColor Colors.White
+            ] " starts with one space"
+            flaxText [
+                txt.fontColor Colors.White
+            ] "no space"
         }
 
         match model.ModalState with

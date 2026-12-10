@@ -53,9 +53,38 @@ let measureString state fontId text =
         let state' = { state with Cache = cache' }
         (state', dimensions)
 
+let addWord (word: char array) lst =
+    match word with
+    | [||] -> lst
+    | _ -> lst @ [System.String word]
+
+let addToWord accum word c =
+    let word' =
+        [|c|]
+        |> Array.append word
+    accum, word'
+
+let addSpace accum word =
+    let accum' =
+        accum
+        |> addWord word
+        |> addWord [|' '|]
+    accum', [||]
+
 let splitTextIntoWords (text: string) =
-    text.Split(' ')
-    |> List.ofArray
+    let words, inProgress = 
+        text
+        |> List.ofSeq
+        |> List.fold (fun (accum, word) c ->
+            match c with
+            | ' ' ->
+                addSpace accum word
+            | _ ->
+                addToWord accum word c
+        ) ([],[||])
+
+    words
+    |> addWord inProgress
 
 let measureFont state fontId text =
     
@@ -79,7 +108,7 @@ let wrapText state fontId text width =
             match current.Length with
             | 0 -> (st, lines, word)
             | _ ->
-                let combined = current + " " + word
+                let combined = current + word
                 let (st', size) = measureString st fontId combined
                 match size.Width with
                 | w when w <= width -> (st', lines, combined)
