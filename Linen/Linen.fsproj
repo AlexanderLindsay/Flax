@@ -50,7 +50,7 @@
 
   <ItemGroup>
     <ProjectReference Condition=" '$(UseNuget)' == 'false' " Include="..\Flax\Flax.fsproj" />
-    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.10" />
+    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.11" />
     <PackageReference Include="Elmish" Version="5.0.2" />
   </ItemGroup>
 

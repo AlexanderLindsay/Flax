@@ -48,7 +48,7 @@
 
   <ItemGroup>
     <ProjectReference Condition=" '$(UseNuget)' == 'false' " Include="..\..\Flax\Flax.fsproj" />
-    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.10" />
+    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.11" />
     <PackageReference Include="MonoGame.Framework.Native" Version="3.8.6.1" />
   </ItemGroup>
 

@@ -1,5 +1,7 @@
 # Flax Monogame Renderer Release Notes
 
+## 2026-12-11 Update Flax to 2026-12-11
+
 ## 2026-12-10 Update Flax to 2026-12-10
 
 Flax version updated to 2026-12-10.
