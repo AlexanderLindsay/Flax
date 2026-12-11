@@ -16,6 +16,7 @@ type Model =
         ColumnTwoColor: string
         ModalState: ModalState
         Hover: string list
+        Position: string
     }
 
 type Message
@@ -25,6 +26,7 @@ type Message
     | ExitHover of string
     | OpenModal
     | CloseModal
+    | SetPosition of string
 
 let init () = 
     { 
@@ -32,6 +34,7 @@ let init () =
         ColumnTwoColor = "red";
         ModalState = Closed;
         Hover = [];
+        Position = "";
     }
 
 let onHover dispatch boundingBox pointerState =
@@ -106,6 +109,11 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             }
             attrs.alignY CenterY
             attrs.alignX Right
+            attrs.onClick LeftButton Held (fun box pointer ->
+                let position = sprintf "%f, %f" pointer.Position.X pointer.Position.Y
+                dispatch (SetPosition position) ()
+                Passthrough
+            )
         ] {
             flaxText [
                 txt.fontColor Colors.White
@@ -236,6 +244,9 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             ] <| sprintf "Modal State: %O" model.ModalState
             flaxText [
                 txt.fontColor Colors.White
+            ] <| sprintf "Position: %s" model.Position
+            flaxText [
+                txt.fontColor Colors.White
             ] "check space issues:"
             flaxText [
                 txt.fontColor Colors.White
@@ -279,3 +290,5 @@ let handleMessage state message =
             state.Hover 
             |> List.where (fun h -> h <> name)
         { state with Hover = hover' }
+    | SetPosition position ->
+        { state with Position = position }
