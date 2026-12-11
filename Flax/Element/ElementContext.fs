@@ -732,39 +732,38 @@ let handleMouseState (pointerState: PointerState) (previousPointerState: Pointer
 
                 let clickCaptureMap' =
                     containerConfig.OnClick
-                    |> Option.map (fun (button, clickType, action) ->
+                    |> List.fold (fun captureMap (button, clickType, action) ->
                         let alreadyHandled = 
                             clickCaptureMap
                             |> Map.containsKey (button, clickType)
                         match alreadyHandled with
-                        | true -> clickCaptureMap
+                        | true -> captureMap
                         | false ->
                             let buttonState = getButtonState pointerState button
                             match clickType,buttonState with
                             | Held,Pressed ->
                                 action boundingBox pointerState
                                 |> function
-                                | Passthrough -> clickCaptureMap
+                                | Passthrough -> captureMap
                                 | Capture ->
-                                    clickCaptureMap
+                                    captureMap
                                     |> Map.add (button, clickType) true
                             | Clicked,PressedThisFrame ->
                                 action boundingBox pointerState
                                 |> function
-                                | Passthrough -> clickCaptureMap
+                                | Passthrough -> captureMap
                                 | Capture ->
-                                    clickCaptureMap
+                                    captureMap
                                     |> Map.add (button, clickType) true
                             | JustReleased,ReleasedThisFrame ->
                                 action boundingBox pointerState
                                 |> function
-                                | Passthrough -> clickCaptureMap
+                                | Passthrough -> captureMap
                                 | Capture ->
-                                    clickCaptureMap
+                                    captureMap
                                     |> Map.add (button, clickType) true
-                            | _ -> clickCaptureMap
-                    )
-                    |> Option.defaultValue clickCaptureMap
+                            | _ -> captureMap
+                    ) clickCaptureMap
 
                 let handle' =
                     containerConfig.Floating

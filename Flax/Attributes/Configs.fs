@@ -62,7 +62,7 @@ type ContainerElementConfig =
         Custom: (BoundingBox -> unit) option;
         OnHover: PointerEventHandlerUncaptured option;
         OnExit: PointerEventHandlerUncaptured option;
-        OnClick: (PointerButton * PointerClickType * PointerEventHandler) option
+        OnClick: (PointerButton * PointerClickType * PointerEventHandler) list
         HoverAttributes: Attributes list;
     } 
 
@@ -148,7 +148,7 @@ let emptyContainerConfig =
         Floating = None;
         OnHover = None;
         OnExit = None;
-        OnClick = None;
+        OnClick = [];
         HoverAttributes = [];
     }
 

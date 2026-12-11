@@ -53,7 +53,7 @@ let handleAttributes config attribute =
     | OnExit handler ->
         { config with OnExit = Some handler }
     | OnClick (button, clickType, handler) ->
-        { config with OnClick = Some (button, clickType, handler)}
+        { config with OnClick = config.OnClick @ [(button, clickType, handler)] }
     | ParentId parentId ->
         config
         |> updateFloating (fun f -> { f with ParentId = parentId })

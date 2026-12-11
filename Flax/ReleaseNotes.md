@@ -1,5 +1,11 @@
 # Flax Release Notes
 
+## 2026-12-11 Support Multiple OnClick
+
+### Breacking Changes
+
+The onClick attribute can now be added multiple times to support different buttons and button states, as opposed to only the last one being set.
+
 ## 2026-12-10 Text Measurement and OnClick
 
 ### Breaking Changes
