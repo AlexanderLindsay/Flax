@@ -1,6 +1,7 @@
 module Flax.Attributes.Configs
 
 open Models
+open Flax.FontMeasurement
 open Flax.Models
 open Flax.ColorModule
 open System.Numerics
@@ -35,6 +36,7 @@ type TextElementConfig =
         Width: float32;
         MinWidth: float32;
         Height: float32;
+        WrapMode: WrapMode;
     }
 
 type FloatingConfig =
@@ -86,6 +88,7 @@ let emptyTextConfig =
         Width = 0f;
         MinWidth = 0f;
         Height = 0f;
+        WrapMode = Words;
     }
 
 let emptyFloatingConfig =

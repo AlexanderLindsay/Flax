@@ -127,7 +127,11 @@ module txt =
     /// Set the font color.
     let fontColor color =
         TextColor color
-
+    
+    ///Set the text wrap mode
+    let wrap mode =
+        WrapMode mode
+    
 /// Holds attributes for the flax image elements.
 module img =
     /// Set the size of the image.

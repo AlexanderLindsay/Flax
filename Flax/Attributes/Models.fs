@@ -127,17 +127,8 @@ and AttachTo
 type TextAttributes
     = Id of string
     | FontId of FontId
-    | FontSize of uint16
-    | HashStringContents of bool
-    | LetterSpacing of uint16
-    | LineHeight of uint16
-    | TextAlignment of AlignmentX
     | WrapMode of WrapMode
     | TextColor of Color
-and WrapMode
-    = NoWrap
-    | Newlines
-    | Words
 
 type ImageAttributes 
     = Id of string
@@ -170,6 +161,12 @@ let fillSpace =
 
 let percent size =
     Percent size
+
+let noWrap =
+    NoWrap
+
+let wordWrap =
+    Words
 
 let defaultSize =
     {

@@ -105,7 +105,8 @@ let buildTextConfig attributes =
             { tec with FontId = fontId }
         | TextColor color ->
             { tec with TextColor = color }
-        | _ -> tec
+        | WrapMode mode ->
+            { tec with WrapMode = mode }
     ) emptyTextConfig
 
 let buildImageConfig image attributes =

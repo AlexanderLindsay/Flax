@@ -263,7 +263,7 @@ let closeOpenElements state =
 
 let addTextElement (config: TextElementConfig) text state =
     let id = constructElementId state config.Id
-    let fontState, fontDim = measureFont state.FontState config.FontId text
+    let fontState, fontDim = measureFont state.FontState config.FontId config.WrapMode text
 
     let txtElement = Element.text config text id fontDim.Width fontDim.MinWidth fontDim.Height
 

@@ -241,19 +241,34 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
 
             flaxText [
                 txt.fontColor Colors.White
+                txt.wrap noWrap
+            ] "newlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\nnewlines\n"
+
+            flaxText [
+                txt.fontColor Colors.White
+                txt.wrap noWrap
+            ] "nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap nowrap"
+
+            flaxText [
+                txt.fontColor Colors.White
             ] <| sprintf "Modal State: %O" model.ModalState
+
             flaxText [
                 txt.fontColor Colors.White
             ] <| sprintf "Position: %s" model.Position
+
             flaxText [
                 txt.fontColor Colors.White
             ] "check space issues:"
+
             flaxText [
                 txt.fontColor Colors.White
             ] "   starts with three spaces"
+
             flaxText [
                 txt.fontColor Colors.White
             ] " starts with one space"
+
             flaxText [
                 txt.fontColor Colors.White
             ] "no space"

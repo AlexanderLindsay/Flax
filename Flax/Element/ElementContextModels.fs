@@ -57,6 +57,7 @@ and TextData =
         Text: string
         FontId: string
         TextColor: Color
+        WrapMode: WrapMode
     }
 and RenderImage =
     {

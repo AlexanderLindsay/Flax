@@ -1,8 +1,16 @@
 # Flax Release Notes
 
+## 2026-12-14 Font Measurement and Debug Sidebar positioning
+
+Correctly placed the Debug Sidebar over the actual content instead of underneath it.
+
+### Breaking Changes
+
+Remove some unused Text Element configuration options and made WrapMode a supported option. Now it is possible to label a text element as NoWrap in which case it does not get broken up into parts. Added some samples to the shared example base.
+
 ## 2026-12-11 Support Multiple OnClick
 
-### Breacking Changes
+### Breaking Changes
 
 The onClick attribute can now be added multiple times to support different buttons and button states, as opposed to only the last one being set.
 

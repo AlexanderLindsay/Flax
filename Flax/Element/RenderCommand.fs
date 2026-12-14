@@ -184,7 +184,7 @@ let rec elementToRenderCommand (x: float32, y: float32) (element: Element) (scro
     | TextElement txt ->
         x, y, [
             {
-                RenderType = Text { Text = txt.Text; FontId = txt.FontId; TextColor = txt.TextColor }
+                RenderType = Text { Text = txt.Text; FontId = txt.FontId; TextColor = txt.TextColor; WrapMode = txt.WrapMode }
                 Id = element.ElementId
                 BoundingBox = {
                     X = x

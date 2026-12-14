@@ -393,15 +393,19 @@ let wrapTextElements state =
                 | Container _ -> fs, currentTree
                 | ImageElement _ -> fs, currentTree
                 | TextElement textElement ->
-                    let width = element.Dimensions.Width
-                    let (fs', height, wrappedText) = wrapText fs textElement.FontId textElement.Text width
-                    let textElement' = { textElement with Text = wrappedText; Height = height }
-                    let t = 
-                        currentTree
-                        |> updateElement elementId (fun t e ->
-                            { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
-                        )
-                    fs', t
+                    match textElement.WrapMode with
+                    | NoWrap ->
+                        fs, currentTree
+                    | Words ->
+                        let width = element.Dimensions.Width
+                        let (fs', height, wrappedText) = wrapText fs textElement.FontId textElement.Text width
+                        let textElement' = { textElement with Text = wrappedText; Height = height }
+                        let t = 
+                            currentTree
+                            |> updateElement elementId (fun t e ->
+                                { e with ElementType = TextElement textElement'; Dimensions.Height = height; Dimensions.MinHeight = height }
+                            )
+                        fs', t
         ) (state.FontState, state.Tree)
     
     { state with Tree = tree; FontState = fontState }
@@ -935,7 +939,8 @@ type ElementContext (measureFont, pointerState, width, height, options) =
             
             let layoutWithDebug = 
                 layout @ (Option.defaultValue [] selectedBorder)
-                |> List.append debugLayoutCommands
+                |> List.append 
+                <| debugLayoutCommands
             
             let clipStart = {
                 Id = { Name = Some "root_clip_start"; SequenceNumber = 0 };

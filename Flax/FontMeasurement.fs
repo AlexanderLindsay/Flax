@@ -20,6 +20,10 @@ type FontState = {
     Measure: FontId -> string -> FontDimensions
 }
 
+type WrapMode
+    = NoWrap
+    | Words
+
 let fontDim width height =
     {
         Width = width;
@@ -86,19 +90,31 @@ let splitTextIntoWords (text: string) =
     words
     |> addWord inProgress
 
-let measureFont state fontId text =
+let splitTextIntoLines (text: string) =
+    text.Split("\n")
+    |> List.ofArray
+
+let findMinimumWidth state fontId parts =
+    parts
+    |> List.fold (fun (s, maxWidth) word -> 
+        let (s', dim) = measureString s fontId word
+        (s', max maxWidth dim.Width)
+    ) (state, 0f)
+
+let measureFont state fontId wrapMode text =
     
     let state', maxDim = measureString state fontId text
 
-    let final, minWidth =
-        text
-        |> splitTextIntoWords
-        |> List.fold (fun (s, maxWidth) word -> 
-            let (s', dim) = measureString s fontId word
-            (s', max maxWidth dim.Width)
-        ) (state', 0f)
+    match wrapMode with
+    | NoWrap ->
+        state', maxDim
+    | Words ->
+        let final, minWidth =
+            text
+            |> splitTextIntoWords
+            |> findMinimumWidth state' fontId
 
-    state', { maxDim with MinWidth = minWidth }
+        state', { maxDim with MinWidth = minWidth }
 
 let wrapText state fontId text width =
     let state' ,lines, last =

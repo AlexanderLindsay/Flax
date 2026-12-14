@@ -6,6 +6,7 @@ open Flax.Attributes.Validation
 open Flax.Attributes.Models
 open Tests.Generators
 open Flax.Helpers
+open Flax.FontMeasurement
 
 [<Tests>]
 let flaxAttributeValidationTests =
@@ -407,6 +408,7 @@ let flaxAttributeValidationTests =
                         Width = 0f
                         MinWidth = 0f
                         Height = 0F
+                        WrapMode = Words
                     }
                 
                 let actual = validateText textConfig
@@ -424,6 +426,7 @@ let flaxAttributeValidationTests =
                         Width = 0f
                         MinWidth = 0f
                         Height = 0F
+                        WrapMode = Words
                     }
                 
                 let actual = validateText textConfig
@@ -443,6 +446,7 @@ let flaxAttributeValidationTests =
                         Width = 0f
                         MinWidth = 0f
                         Height = 0F
+                        WrapMode = Words
                     }
                 
                 let actual = validateText textConfig
@@ -463,6 +467,7 @@ let flaxAttributeValidationTests =
                         Width = 0f
                         MinWidth = 0f
                         Height = 0F
+                        WrapMode = Words
                     }
                 
                 let actual = validateText textConfig
