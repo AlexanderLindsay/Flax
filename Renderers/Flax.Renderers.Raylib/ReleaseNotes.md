@@ -1,5 +1,9 @@
 # Flax Raylib Renderer Release Notes
 
+## 2026-12-15 Fix for Borders
+
+Use the raylib drawing methods that take a rectangle instead of integers so that the borders get drawn like the actual rectangle
+
 ## 2026-12-11 Update Flax to 2026-12-11
 
 ## 2026-12-10 Update Flax to 2026-12-10

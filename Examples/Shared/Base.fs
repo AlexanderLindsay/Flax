@@ -128,6 +128,16 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
                     Height (fixedSize 20f)
                 }
             ]
+            flaxA [
+                attrs.size { Width (fixedSize 20f); Height (fixedSize 20f) }
+                attrs.backgroundColor Colors.Black
+                attrs.border { All 1us; Color Colors.White; }
+                attrs.cornerRadius { All 2f; }
+                attrs.attachTo Parent
+                attrs.attachPointElement LeftTop
+                attrs.attachPointTarget LeftTop
+                attrs.offset <| vec 100.8f 10f
+            ]
         }
         flax "columnTwo" [ 
             attrs.backgroundColor columnTwoColor

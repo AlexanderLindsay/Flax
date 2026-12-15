@@ -92,69 +92,65 @@ let drawBorders box borderData =
 
     // draw left border
     if border.LeftBorder > 0us && borderColor <> Colors.Transparent then
-        Raylib.DrawRectangle(
-            int box.X,
-            int <| box.Y + cornerRadius.TopLeft,
-            int border.LeftBorder,
-            int <| box.Height - cornerRadius.TopLeft - cornerRadius.BottomLeft,
+        Raylib.DrawRectangleRec(
+            rectangle 
+                (vec box.X (box.Y + cornerRadius.TopLeft)) 
+                (vec (float32 border.LeftBorder) (box.Height - cornerRadius.TopLeft - cornerRadius.BottomLeft)),
             color borderColor)
         
     // draw top border
     if border.TopBorder > 0us && borderColor <> Colors.Transparent then
-        Raylib.DrawRectangle(
-            int <| box.X + cornerRadius.TopLeft,
-            int <| box.Y,
-            int box.Width - int cornerRadius.TopLeft - int cornerRadius.TopRight,
-            int border.TopBorder, 
+        Raylib.DrawRectangleRec(
+            rectangle 
+                (vec (box.X + cornerRadius.TopLeft) box.Y) 
+                (vec (box.Width - cornerRadius.TopLeft - cornerRadius.TopRight) (float32 border.TopBorder)),
             color borderColor)
 
     // draw right border
     if border.RightBorder > 0us && borderColor <> Colors.Transparent then
-        Raylib.DrawRectangle(
-            int <| box.X + box.Width - float32 border.RightBorder,
-            int <| box.Y + cornerRadius.TopRight,
-            int border.RightBorder,
-            int <| box.Height - cornerRadius.TopLeft - cornerRadius.BottomLeft,
+        Raylib.DrawRectangleRec(
+            rectangle 
+                (vec (box.X + box.Width - float32 border.RightBorder) (box.Y + cornerRadius.TopRight)) 
+                (vec (float32 border.RightBorder) (box.Height - cornerRadius.TopRight - cornerRadius.BottomRight)),
             color borderColor)
 
     // draw bottom border
     if border.BottomBorder > 0us && borderColor <> Colors.Transparent then
-        Raylib.DrawRectangle(
-            int <| box.X + cornerRadius.BottomLeft,
-            int <| box.Y + box.Height - float32 border.BottomBorder,
-            int box.Width - int cornerRadius.TopLeft - int cornerRadius.TopRight,
-            int border.BottomBorder, 
+        Raylib.DrawRectangleRec(
+            rectangle 
+                (vec (box.X + cornerRadius.BottomLeft) (box.Y + box.Height - (float32 border.BottomBorder))) 
+                (vec (box.Width - cornerRadius.BottomLeft - cornerRadius.BottomRight) (float32 border.BottomBorder)),
             color borderColor)
         
     //Top Left Corner
-    if cornerRadius.TopLeft > 0f then
+    if cornerRadius.TopLeft > 0f && borderColor <> Colors.Transparent then
         Raylib.DrawRing(
             vec (box.X + cornerRadius.TopLeft) (box.Y + cornerRadius.TopLeft),
-            cornerRadius.TopLeft - float32 border.TopBorder,
+            cornerRadius.TopLeft - (float32 <| max border.TopBorder border.LeftBorder),
             cornerRadius.TopLeft,
             180f, 270f, 10, color borderColor )
 
     //Top Right Corner
-    if cornerRadius.TopRight > 0f then
+    if cornerRadius.TopRight > 0f && borderColor <> Colors.Transparent then
         Raylib.DrawRing(
             vec (box.X + box.Width - cornerRadius.TopRight) (box.Y + cornerRadius.TopRight),
-            cornerRadius.TopRight - float32 border.TopBorder,
+            cornerRadius.TopRight - (float32 <| max border.TopBorder border.RightBorder),
             cornerRadius.TopRight,
-            270f, 360f, 10, color borderColor )
+            360f, 270f, 10, color borderColor )
 
     //Bottom Right Corner
-    if cornerRadius.BottomRight > 0f then
+    if cornerRadius.BottomRight > 0f && borderColor <> Colors.Transparent then
         Raylib.DrawRing(
             vec (box.X + box.Width - cornerRadius.BottomRight) (box.Y + box.Height - cornerRadius.BottomRight),
-            cornerRadius.BottomRight - float32 border.BottomBorder,
+            cornerRadius.BottomRight - (float32 <| max border.BottomBorder border.RightBorder),
             cornerRadius.BottomRight,
             0.1f, 90f, 10, color borderColor )
 
     //Bottom Left Corner
-    if cornerRadius.BottomLeft > 0f then
+    if cornerRadius.BottomLeft > 0f && borderColor <> Colors.Transparent then
         Raylib.DrawRing(
             vec (box.X + cornerRadius.BottomLeft) (box.Y + box.Height - cornerRadius.BottomLeft),
-            cornerRadius.BottomLeft - float32 border.BottomBorder,
+            cornerRadius.BottomLeft - (float32 <| max border.BottomBorder border.LeftBorder),
             cornerRadius.BottomLeft,
             90f, 180f, 10, color borderColor )
 

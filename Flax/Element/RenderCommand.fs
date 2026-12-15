@@ -19,6 +19,12 @@ let calculateExtraSpace container element tree =
         |> List.choose (fun id ->
             getElement tree id
         )
+        |> List.choose (fun e ->
+            match e.ElementType with
+            | Container container ->
+                if container.Floating.IsNone then Some e else None
+            | _ -> Some e
+        )
     
     let gapSize =
         children
@@ -114,6 +120,12 @@ let renderContainer renderChild (x,y) container element (scrollOffsets: Map<Elem
                 |> List.choose (fun id ->
                     getElement tree id
                 )
+                |> List.choose (fun e ->
+                    match e.ElementType with
+                    | Container container ->
+                        if container.Floating.IsNone then Some e else None
+                    | _ -> Some e
+                )
                 |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
                 |> List.fold (fun (cy, prev) child -> 
                     let whiteSpaceAroundChild = element.Dimensions.Width - (float32 padding.Left + float32 padding.Right) - child.Dimensions.Width
@@ -139,6 +151,12 @@ let renderContainer renderChild (x,y) container element (scrollOffsets: Map<Elem
                 |> getChildElementIds element.ElementId
                 |> List.choose (fun id ->
                     getElement tree id
+                )
+                |> List.choose (fun e ->
+                    match e.ElementType with
+                    | Container container ->
+                        if container.Floating.IsNone then Some e else None
+                    | _ -> Some e
                 )
                 |> List.sortBy (fun e -> e.ElementId.SequenceNumber)
                 |> List.fold (fun (cx, prev) child -> 

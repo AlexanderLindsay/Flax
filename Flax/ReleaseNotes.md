@@ -1,5 +1,9 @@
 # Flax Release Notes
 
+## 2026-12-15 Fix issue with Floating containers
+
+Remove the size of the floating containers from the render commands size distribution.
+
 ## 2026-12-14 Font Measurement and Debug Sidebar positioning
 
 Correctly placed the Debug Sidebar over the actual content instead of underneath it.
