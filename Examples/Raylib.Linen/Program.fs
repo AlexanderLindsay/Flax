@@ -68,11 +68,11 @@ let update msg (model: Model) =
 
 let onKeyPress key dispatch =
     {
-        Listen = (fun () _ ->
+        Listen = (fun () ->
             Raylib.IsKeyPressed key
             |> fromCBool
         )
-        OnRespond = (fun () _ ->
+        OnRespond = (fun () ->
             dispatch ()
         )
     }

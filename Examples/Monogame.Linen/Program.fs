@@ -31,11 +31,11 @@ module Program =
     
     let onKeyRelease key dispatch =
         {
-            Listen = (fun inputs _ ->
+            Listen = (fun inputs ->
                 inputs.LastKeyboardState.IsKeyDown key &&
                 inputs.KeyboardState.IsKeyUp key
             )
-            OnRespond = (fun _ _ ->
+            OnRespond = (fun _ ->
                 dispatch ()
             )
         }
