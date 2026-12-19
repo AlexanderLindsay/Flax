@@ -10,6 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Update="FSharp.Core" Version="11.0.101" />
     <ProjectReference Include="..\..\Flax\Flax.fsproj" />
     <ProjectReference Include="..\..\Renderers\Flax.Renderers.Raylib\Flax.Renderers.Raylib.fsproj" />
     <ProjectReference Include="..\Shared\Shared.fsproj" />

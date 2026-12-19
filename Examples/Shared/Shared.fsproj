@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Update="FSharp.Core" Version="11.0.101" />
     <ProjectReference Include="..\..\Flax\Flax.fsproj" />
     <Compile Include="Base.fs" />
   </ItemGroup>

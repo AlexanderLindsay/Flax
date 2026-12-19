@@ -33,6 +33,7 @@
   </Target>
 
   <ItemGroup>
+    <PackageReference Update="FSharp.Core" Version="11.0.101" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
     <None Include=".\README.md" Pack="true" PackagePath="\" />
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
