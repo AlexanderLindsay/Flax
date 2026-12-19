@@ -57,11 +57,11 @@ module Funcs =
     let linenUpdate linen pointerState scrollState inputState =
         linen.ElementContext.UpdatePointerState pointerState
         linen.ElementContext.UpdateMouseScroll scrollState.WheelDelta scrollState.TimeDelta
-        // let hoveredElements = linen.ElementContext.GetHoveredElements ()
+        let hoveredElements = linen.ElementContext.GetHoveredElements ()
 
         linen.Agent.GetListeners ()
         |> List.iter (fun listener ->
-            if listener.Listen inputState (*hoveredElements*) then listener.OnRespond inputState (*hoveredElements*)
+            if listener.Listen inputState hoveredElements then listener.OnRespond inputState hoveredElements
         )
     
     let linenDraw rendererContext linen =

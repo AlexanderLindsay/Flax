@@ -14,8 +14,8 @@ module Models =
         | DrawAfter of ('d -> unit)
     and LinenListener<'l> =
         {
-            Listen: 'l -> (*ElementId list ->*) bool
-            OnRespond: 'l -> (*ElementId list ->*) unit
+            Listen: 'l -> ElementId list -> bool
+            OnRespond: 'l -> ElementId list -> unit
         }
     
     type FlaxViewInfo =

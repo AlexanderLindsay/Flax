@@ -1,5 +1,11 @@
 # Linen Release Notes
 
+## 2026-12-19 Add Hovered Element Ids to listeners
+
+### Breaking Changes
+
+The listeners are changed to take a second argument of the list of hovered `ElementIds`.
+
 ## 2026-12-16 Update Flax to 2026-12-15
 
 ## 2026-12-11 Update Flax to 2026-12-11
