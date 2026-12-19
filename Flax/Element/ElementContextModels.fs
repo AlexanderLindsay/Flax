@@ -98,6 +98,7 @@ type ElementContextMessage
     | SetPointerState of PointerState
     | UpdatePointerState of ImmediatePointerState
     | GetPointerState of AsyncReplyChannel<PointerState>
+    | GetHoveredElements of AsyncReplyChannel<ElementId list>
     | UpdateMouseScroll of MouseScrollData
     | SetScrollOffset of ElementId * Vector2
     | GetScrollData of ElementId*AsyncReplyChannel<ElementScrollOffset option>

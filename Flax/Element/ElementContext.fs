@@ -893,6 +893,27 @@ type ElementContext (measureFont, pointerState, width, height, options) =
         | GetPointerState channel ->
             channel.Reply state.PointerState
             state
+        | GetHoveredElements channel ->
+            let hoveredElements =
+                state.PreviousLayout
+                |> List.where (fun rc ->
+                    match rc.RenderType with
+                    | Rectangle _ -> true
+                    | Text _ -> false
+                    | Border _ -> false
+                    | Image _ -> false
+                    | ScissorStart -> false
+                    | ScissorEnd -> false
+                    | CustomDisplay _ -> false
+                )
+                |> List.where (fun rc ->
+                    checkInBox rc.BoundingBox state.PointerState.Position
+                )
+                |> List.map (fun rc -> rc.Id)
+
+            channel.Reply hoveredElements
+
+            state
         | UpdateMouseScroll sd ->
             state
             |> updateMouseScrollStates sd
@@ -1002,6 +1023,9 @@ type ElementContext (measureFont, pointerState, width, height, options) =
 
     member _.UpdatePointerState pointerState =
         agent.Post <| UpdatePointerState pointerState
+    
+    member _.GetHoveredElements () =
+        agent.PostAndReply ((fun channel -> GetHoveredElements channel), -1)
 
     member _.GetPointerState () =
         agent.PostAndReply ((fun channel -> GetPointerState channel), -1)

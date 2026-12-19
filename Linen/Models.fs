@@ -2,6 +2,7 @@ namespace Linen
 
 open System.Numerics
 open Flax.ElementBuilder
+open Flax.Element
 
 module Models =
 
@@ -13,8 +14,8 @@ module Models =
         | DrawAfter of ('d -> unit)
     and LinenListener<'l> =
         {
-            Listen: 'l -> bool
-            OnRespond: 'l -> unit
+            Listen: 'l -> ElementId list -> bool
+            OnRespond: 'l -> ElementId list -> unit
         }
     
     type FlaxViewInfo =

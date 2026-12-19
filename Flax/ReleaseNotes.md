@@ -1,5 +1,9 @@
 # Flax Release Notes
 
+## 2026-12-19 List of Hovered Elements
+
+Add function to the ElementContext to get the list of hovered elements (based on the previous layout).
+
 ## 2026-12-15 Fix issue with Floating containers
 
 Remove the size of the floating containers from the render commands size distribution.
