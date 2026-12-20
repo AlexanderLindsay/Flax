@@ -1,5 +1,7 @@
 # Flax Monogame Renderer Release Notes
 
+## 2026-12-20 Pin FSharp Core Version
+
 ## 2026-12-19 Update Flax to 2026-12-19
 
 ## 2026-12-16 Update Flax to 2026-12-15

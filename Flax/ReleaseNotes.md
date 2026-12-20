@@ -1,5 +1,7 @@
 # Flax Release Notes
 
+## 2026-12-20 Pin FSharp Core Version
+
 ## 2026-12-19 List of Hovered Elements
 
 Add function to the ElementContext to get the list of hovered elements (based on the previous layout).
