@@ -51,7 +51,7 @@
   <ItemGroup>
     <PackageReference Update="FSharp.Core" Version="11.0.101" />
     <ProjectReference Condition=" '$(UseNuget)' == 'false' " Include="..\Flax\Flax.fsproj" />
-    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.19" />
+    <PackageReference Condition=" '$(UseNuget)' == 'true' " Include="Flax" Version="2026.12.20" />
     <PackageReference Include="Elmish" Version="5.0.2" />
   </ItemGroup>
 
