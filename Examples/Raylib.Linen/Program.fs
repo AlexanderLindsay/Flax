@@ -5,6 +5,7 @@ open Elmish
 open Raylib_cs
 open Flax.Renderers.Raylib
 open Flax.Attributes.Setup
+open Flax.Attributes.Models
 open Flax.ColorModule
 open Flax.ElementBuilder
 open Flax.ElementContextModels
@@ -87,6 +88,24 @@ let view model (dispatch: Dispatch<Msg>) =
             flaxText [
                 txt.fontColor Colors.Black
             ] model.Name
+
+            flax "floating parent" [
+                attrs.backgroundColor Colors.Blue
+            ]
+                {
+                    flaxText [txt.fontColor Colors.White] "Check"
+                    flax "floating" [
+                        attrs.backgroundColor Colors.Pink
+                        attrs.attachTo Parent
+                        attrs.attachPointTarget LeftBottom
+                        attrs.attachPointElement LeftTop
+                        attrs.direction TopToBottom
+                        attrs.pad { All 5us }
+                        attrs.gap 5us
+                    ] {
+                        flaxText [txt.fontColor Colors.White] "One"
+                    }
+                }
         }
     
     let flaxInfo = 

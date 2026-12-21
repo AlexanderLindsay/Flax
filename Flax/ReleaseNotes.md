@@ -1,5 +1,9 @@
 # Flax Release Notes
 
+## 2026-12-21 Height propagation excludes floating elements
+
+Exclude floating elements when calculating the height of an element based on its children.
+
 ## 2026-12-20 Pin FSharp Core Version
 
 ## 2026-12-19 List of Hovered Elements

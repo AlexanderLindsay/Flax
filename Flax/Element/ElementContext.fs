@@ -477,6 +477,13 @@ let propagateHeightsUpwards tree =
                         |> Seq.choose (fun childId ->
                             getElement currentTree childId
                         )
+                        //exclude floating elements
+                        |> Seq.choose (fun e ->
+                            match e.ElementType with
+                            | Container config ->
+                                if config.Floating.IsNone then Some e else None
+                            | _ -> Some e
+                        )
                         |> Seq.map (fun childElement ->
                             float32 layout.Padding.Top + childElement.Dimensions.Height + float32 layout.Padding.Bottom
                         )
@@ -496,6 +503,13 @@ let propagateHeightsUpwards tree =
                         children
                         |> Seq.choose (fun childId ->
                             getElement currentTree childId
+                        )
+                        //exclude floating elements
+                        |> Seq.choose (fun e ->
+                            match e.ElementType with
+                            | Container config ->
+                                if config.Floating.IsNone then Some e else None
+                            | _ -> Some e
                         )
                         |> Seq.map (fun childElement ->
                             float32 childElement.Dimensions.Height

@@ -282,6 +282,23 @@ let buildFlax model (dispatch: Message -> unit -> unit ) =
             flaxText [
                 txt.fontColor Colors.White
             ] "no space"
+            flax "floating parent" [
+                attrs.backgroundColor Colors.Blue
+            ]
+                {
+                    flaxText [txt.fontColor Colors.White] "Check"
+                    flax "floating" [
+                        attrs.backgroundColor Colors.Pink
+                        attrs.attachTo Parent
+                        attrs.attachPointTarget LeftBottom
+                        attrs.attachPointElement LeftTop
+                        attrs.direction TopToBottom
+                        attrs.pad { All 5us }
+                        attrs.gap 5us
+                    ] {
+                        flaxText [txt.fontColor Colors.White] "One"
+                    }
+                }
         }
 
         match model.ModalState with
